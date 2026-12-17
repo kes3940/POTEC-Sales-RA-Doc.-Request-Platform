@@ -15,7 +15,7 @@ Streamlit Community Cloud에 배포하면 **링크 하나로 접속**할 수 있
 | 대시보드 | 진행 중, 예정일 지남, 7일 내 전달 예정, 이번 달 완료, 새로 접수된 요청, 월별 누적 완료 건(요청 목적별 색상), 상태별·국가별 |
 | 목록 | 필터·검색, CSV(엑셀) 내보내기, 요청별 공유 링크 (`?req=R27-0001`) |
 | 설정 (RA) | 사용자, 문서 종류·목적 목록, 서버 경로를 코드 수정 없이 화면에서 변경 |
-| 로고 | `assets/potec_logo.png` 를 원본 로고 파일로 바꾸면 더 선명해집니다 (현재는 라벨 사진에서 추출) |
+| 로고·글꼴 | `assets/potec_logo.png` (회사 로고), 전체 글꼴 Verdana |
 
 Status: Submitted → Under Review → (Info Needed) → In Progress → (Waiting (External)) → Delivered → Closed, + On Hold / Cancelled
 

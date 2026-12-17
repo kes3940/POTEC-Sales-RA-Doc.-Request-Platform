@@ -138,6 +138,11 @@ def logo_b64() -> str:
 def inject_css():
     st.markdown(f"""
 <style>
+  html, body, [class*="st-"], .stApp, .stMarkdown, p, span, div, label, input, textarea, select, button, h1, h2, h3, h4, h5, h6, li, td, th {{
+    font-family: Verdana, Geneva, Tahoma, sans-serif !important;
+  }}
+  [data-testid="stIconMaterial"], .material-symbols-rounded, [class*="material-symbols"] {{ font-family: "Material Symbols Rounded" !important; }}
+  code, pre, .stCode * {{ font-family: Consolas, "Courier New", monospace !important; }}
   [data-testid="stSidebar"] {{
     background: linear-gradient(180deg, {NAVY} 0%, {BLUE} 45%, {MID} 80%, {SKY} 100%);
   }}
@@ -149,8 +154,8 @@ def inject_css():
   [data-testid="stSidebar"] [role="radiogroup"] label:hover {{ background: rgba(255,255,255,0.12); }}
   .logo-card {{ background: #FFFFFF; border-radius: 14px; padding: 14px 16px 10px; margin: -8px 0 14px;
                box-shadow: 0 4px 14px rgba(0,0,0,0.18); text-align: center; }}
-  .logo-card img {{ width: 100%; max-width: 190px; }}
-  .logo-card .sub {{ color: {BLUE} !important; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; margin-top: 6px; }}
+  .logo-card img {{ width: 100%; max-width: 170px; image-rendering: auto; }}
+  .logo-card .sub {{ color: {BLUE} !important; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; margin-top: 6px; white-space: nowrap; }}
   .hero {{ background: linear-gradient(100deg, {NAVY} 0%, {BLUE} 40%, {MID} 75%, {SKY} 100%);
            border-radius: 16px; padding: 22px 28px; margin-bottom: 18px; color: #FFFFFF; }}
   .hero h1 {{ color: #FFFFFF; font-size: 28px; margin: 0; padding: 0; }}
@@ -171,6 +176,13 @@ def inject_css():
     background: linear-gradient(90deg, {NAVY} 0%, {BLUE} 100%); }}
   div[data-testid="stVerticalBlockBorderWrapper"] {{ border-radius: 14px; }}
 </style>""", unsafe_allow_html=True)
+
+
+VFONT = "Verdana, Geneva, Tahoma, sans-serif"
+
+
+def vfont(chart):
+    return chart.configure(font=VFONT).configure_axis(labelFont=VFONT, titleFont=VFONT).configure_legend(labelFont=VFONT, titleFont=VFONT)
 
 
 def hero(title: str, subtitle: str = ""):
@@ -416,7 +428,7 @@ def login_view():
     _, mid, _ = st.columns([1, 1.4, 1])
     with mid:
         if logo_b64():
-            st.markdown(f"<div style='text-align:center;margin:30px 0 10px'><img src='data:image/png;base64,{logo_b64()}' style='width:220px'></div>", unsafe_allow_html=True)
+            st.markdown(f"<div style='text-align:center;margin:30px 0 10px'><img src='data:image/png;base64,{logo_b64()}' style='width:200px'></div>", unsafe_allow_html=True)
         hero("Document Request Platform", "Sales → RA overseas registration document requests")
         users = list_users()
         if users.empty:
@@ -463,7 +475,7 @@ def mini_table(rows: list, key: str):
         st.markdown("<div class='muted' style='padding:18px 0'>No requests.</div>", unsafe_allow_html=True)
         return
     for r in rows[:8]:
-        c1, c2, c3, c4 = st.columns([1.5, 2.2, 1.6, 1.2])
+        c1, c2, c3, c4 = st.columns([1.7, 2.1, 1.5, 1.2])
         if c1.button(r["req_no"], key=f"{key}_{r['req_no']}", width="stretch"):
             go_detail(r["req_no"])
             st.rerun()
@@ -505,7 +517,7 @@ def monthly_completed_chart(rows: list):
         tooltip=["Month", "Category", "Cumulative", "Completed in month"],
     )
     text = alt.Chart(totals).mark_text(dy=-8, color=NAVY, fontWeight="bold").encode(x="Month:N", y="Cumulative:Q", text="Cumulative:Q")
-    st.altair_chart((bars + text).properties(height=300), width="stretch")
+    st.altair_chart(vfont((bars + text).properties(height=300)), width="stretch")
     st.caption("월말 기준 누적 완료 건 (Delivered/Closed), 요청 목적별 색상 · 최근 12개월")
 
 
@@ -547,7 +559,7 @@ def page_dashboard():
                 color=alt.Color("Status:N", scale=alt.Scale(domain=list(STATUS.values()), range=[STATUS_COLOR[k][1] for k in STATUS]), legend=None),
                 tooltip=["Status", "Requests"],
             ).properties(height=max(120, 34 * len(df)))
-            st.altair_chart(ch, width="stretch")
+            st.altair_chart(vfont(ch), width="stretch")
         with c4, st.container(border=True):
             st.markdown("<div class='card-title'>By Country (all requests)</div>", unsafe_allow_html=True)
             s = pd.Series([country_label(r["country_code"]) for r in rows]).value_counts().head(10)
@@ -557,7 +569,7 @@ def page_dashboard():
                 color=alt.Color("Requests:Q", scale=alt.Scale(range=[SKY, NAVY]), legend=None),
                 tooltip=["Country", "Requests"],
             ).properties(height=max(120, 34 * len(df)))
-            st.altair_chart(ch, width="stretch")
+            st.altair_chart(vfont(ch), width="stretch")
 
 
 # ═══════════════════════════════════════════════════════════════════════════
