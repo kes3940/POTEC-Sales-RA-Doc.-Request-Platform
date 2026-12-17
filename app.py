@@ -178,6 +178,28 @@ def inject_css():
   .stButton > button[kind="primary"]:hover, .stFormSubmitButton > button[kind="primary"]:hover {{
     background: linear-gradient(90deg, {NAVY} 0%, {BLUE} 100%); }}
   div[data-testid="stVerticalBlockBorderWrapper"] {{ border-radius: 14px; }}
+  /* clickable KPI cards: an invisible button covers the whole card */
+  [class*="st-key-kpibox_"] {{ position: relative; }}
+  [class*="st-key-kpibox_"] .stButton {{ position: absolute; inset: 0; z-index: 2; }}
+  [class*="st-key-kpibox_"] .stButton button {{ width: 100%; height: 100%; opacity: 0; cursor: pointer; }}
+  [class*="st-key-kpibox_"] .kpi {{ transition: transform .12s, box-shadow .12s; }}
+  [class*="st-key-kpibox_"]:hover .kpi {{ transform: translateY(-2px); box-shadow: 0 6px 16px rgba(20,50,150,.18); }}
+  .kpi .go {{ float: right; color: {MID}; font-size: 12px; font-weight: 700; margin-top: 14px; }}
+  /* floating "+" button (new request) */
+  .st-key-fab_new {{ position: fixed; right: 34px; bottom: 34px; z-index: 1000; width: auto !important; }}
+  .st-key-fab_new button {{ width: 58px; height: 58px; border-radius: 50%; border: none; color: #FFFFFF;
+      background: linear-gradient(135deg, {BLUE} 0%, {SKY} 100%); box-shadow: 0 6px 18px rgba(11,42,122,.35); }}
+  .st-key-fab_new button p {{ font-size: 30px !important; font-weight: 400; line-height: 1; color: #FFFFFF; }}
+  .st-key-fab_new button:hover {{ background: linear-gradient(135deg, {NAVY} 0%, {MID} 100%); color: #FFFFFF; }}
+  /* priority pills coloured like the list badges (High red, Medium orange, Low green) */
+  [class*="st-key-nf_prio_"] button {{ border-width: 2px; font-weight: 700; }}
+  [class*="st-key-nf_prio_"] button:nth-of-type(1) {{ border-color: #E4572E; color: #C0352B; }}
+  [class*="st-key-nf_prio_"] button:nth-of-type(2) {{ border-color: #F2A541; color: #B7701B; }}
+  [class*="st-key-nf_prio_"] button:nth-of-type(3) {{ border-color: #2BAE66; color: #1E7F4A; }}
+  [class*="st-key-nf_prio_"] button:nth-of-type(1)[aria-checked="true"] {{ background: #E4572E !important; border-color: transparent !important; color: #FFFFFF; }}
+  [class*="st-key-nf_prio_"] button:nth-of-type(2)[aria-checked="true"] {{ background: #F2A541 !important; border-color: transparent !important; color: #FFFFFF; }}
+  [class*="st-key-nf_prio_"] button:nth-of-type(3)[aria-checked="true"] {{ background: #2BAE66 !important; border-color: transparent !important; color: #FFFFFF; }}
+  [class*="st-key-nf_prio_"] button[aria-checked="true"] * {{ color: #FFFFFF !important; }}
 </style>""", unsafe_allow_html=True)
 
 
@@ -527,6 +549,16 @@ def is_ra() -> bool:
 # ═══════════════════════════════════════════════════════════════════════════
 # Dashboard
 # ═══════════════════════════════════════════════════════════════════════════
+NAV_PARENT = {"New Request": "Request List", "Request Detail": "Request List"}
+
+
+def goto(page: str, list_view: str | None = None):
+    """Move to a page on the next run (applied in main() before widgets are drawn)."""
+    st.session_state["_goto"] = page
+    if list_view:
+        st.session_state["_list_view"] = list_view
+
+
 def go_detail(req_no: str):
     st.session_state["_goto"] = "Request Detail"
     st.session_state.detail_no = req_no
@@ -603,11 +635,23 @@ def page_dashboard():
     overdue = [r for r in rows if is_overdue(r)]
     done_month = [r for r in rows if r.get("delivered_date") and r["delivered_date"] >= t.replace(day=1)]
 
-    m1, m2, m3, m4 = st.columns(4)
-    kpi(m1, len(new), "New Requests", "soon")
-    kpi(m2, len(open_), "Open Requests")
-    kpi(m3, len(overdue), "Overdue Requests", "alert" if overdue else "")
-    kpi(m4, len(done_month), "Completed This Month", "ok")
+    sp, b1, b2 = st.columns([6, 1.6, 1.4])
+    sp.markdown("<div class='muted' style='padding-top:8px'>숫자 카드를 누르면 해당 요청만 목록에서 볼 수 있습니다.</div>", unsafe_allow_html=True)
+    if b1.button("📋 All Requests", width="stretch"):
+        goto("Request List", "All"); st.rerun()
+    if b2.button("＋ New Request", type="primary", width="stretch"):
+        goto("New Request"); st.rerun()
+
+    cards = [("new", len(new), "New Requests", "soon", "New"),
+             ("open", len(open_), "Open Requests", "", "Open"),
+             ("overdue", len(overdue), "Overdue Requests", "alert" if overdue else "", "Overdue"),
+             ("done", len(done_month), "Completed This Month", "ok", "Completed this month")]
+    for col, (key, n, label, cls, view) in zip(st.columns(4), cards):
+        with col.container(key=f"kpibox_{key}"):
+            st.markdown(f"<div class='kpi {cls}'><span class='go'>View →</span><div class='num'>{n}</div><div class='lbl'>{label}</div></div>",
+                        unsafe_allow_html=True)
+            if st.button(label, key=f"kpi_btn_{key}"):
+                goto("Request List", view); st.rerun()
     st.write("")
     with st.container(border=True):
         registration_map()
@@ -699,11 +743,15 @@ def to_frame(rows: list) -> pd.DataFrame:
 
 
 def page_list():
-    hero("Request List", "행을 클릭하면 상세 화면으로 이동합니다.")
+    hero("Request List", "행의 아무 곳이나 클릭하면 상세 화면으로 이동합니다.")
     rows = list_requests()
     t = today_kst()
+    h1, h2 = st.columns([6, 1.6])
+    h1.markdown("<div class='card-title' style='padding-top:6px'>All Document Requests</div>", unsafe_allow_html=True)
+    if h2.button("＋ New Request", type="primary", width="stretch", key="list_new"):
+        goto("New Request"); st.rerun()
     c1, c2, c3, c4 = st.columns([1.3, 1.3, 1, 2])
-    view = c1.selectbox("View", ["Open", "Overdue", "Due within 7 days", "Delivered / Closed", "All"] + [f"Status: {v}" for v in STATUS.values()])
+    view = c1.selectbox("View", LIST_VIEWS, key="list_view")
     used = sorted({r["country_code"] for r in rows}, key=lambda c: country_label(c))
     country = c2.selectbox("Country", [""] + used, format_func=lambda c: "All countries" if c == "" else country_label(c))
     prio = c3.selectbox("Priority", [""] + PRIORITIES, format_func=lambda p: p or "All")
@@ -712,6 +760,8 @@ def page_list():
 
     def keep(r):
         if view == "Open" and r["status"] not in OPEN_STATUSES: return False
+        if view == "New" and r["status"] != "submitted": return False
+        if view == "Completed this month" and not (r.get("delivered_date") and r["delivered_date"] >= t.replace(day=1)): return False
         if view == "Overdue" and not is_overdue(r): return False
         if view == "Due within 7 days" and not (r["status"] in OPEN_STATUSES and r["planned_date"] and t <= r["planned_date"] <= t + timedelta(days=7)): return False
         if view == "Delivered / Closed" and r["status"] not in ("delivered", "closed"): return False
@@ -733,11 +783,13 @@ def page_list():
     df = to_frame(filtered)
     ev = st.dataframe(
         df.drop(columns=["Folder Path", "Delivered"]), hide_index=True, width="stretch",
-        on_select="rerun", selection_mode="single-row", key=f"list_table_{st.session_state.get('list_ver', 0)}",
+        on_select="rerun", selection_mode=["single-row", "single-cell"], key=f"list_table_{st.session_state.get('list_ver', 0)}",
     )
-    sel = ev.selection.rows if ev and ev.selection else []
-    if sel:
-        go_detail(df.iloc[sel[0]]["Request No."])
+    sel = list(ev.selection.rows) if ev and ev.selection else []
+    cells = list(getattr(ev.selection, "cells", []) or []) if ev and ev.selection else []
+    row_idx = sel[0] if sel else (cells[0][0] if cells else None)
+    if row_idx is not None:
+        go_detail(df.iloc[row_idx]["Request No."])
         st.rerun()
     csv = df.to_csv(index=False).encode("utf-8-sig")
     st.download_button("Export to Excel (CSV)", csv, file_name=f"POTEC_doc_requests_{t}.csv", mime="text/csv")
@@ -1037,6 +1089,12 @@ def page_settings():
 # Main
 # ═══════════════════════════════════════════════════════════════════════════
 PAGES = ["Dashboard", "New Request", "Request List", "Request Detail"]
+NAV_PAGES = ["Dashboard", "Request List"]
+LIST_VIEWS = ["Open", "New", "Overdue", "Due within 7 days", "Completed this month", "Delivered / Closed", "All"] + [f"Status: {v}" for v in STATUS.values()]
+
+
+def _on_nav():
+    st.session_state.page = st.session_state.nav
 
 
 def main():
@@ -1046,18 +1104,22 @@ def main():
         return
 
     pages = PAGES + (["Settings"] if is_ra() else [])
+    nav_pages = NAV_PAGES + (["Settings"] if is_ra() else [])
     if "_goto" in st.session_state:
         st.session_state.page = st.session_state.pop("_goto")
+    if "_list_view" in st.session_state:
+        st.session_state.list_view = st.session_state.pop("_list_view")
     if st.session_state.get("page") not in pages:
         st.session_state.page = "Request Detail" if st.query_params.get("req") else "Dashboard"
+    # sidebar shows only the main menus; New Request / Request Detail highlight "Request List"
+    st.session_state.nav = NAV_PARENT.get(st.session_state.page, st.session_state.page)
 
     with st.sidebar:
         if logo_b64():
             st.markdown(f"<div class='logo-card'><img src='data:image/png;base64,{logo_b64()}'><div class='sub'>DOCUMENT REQUEST PLATFORM</div></div>", unsafe_allow_html=True)
         st.markdown(f"**{me()['name']}** · {'RA' if is_ra() else 'Sales'}")
-        st.radio("Menu", pages, key="page", label_visibility="collapsed",
-                 format_func=lambda p: {"Dashboard": "📊  Dashboard", "New Request": "📝  New Request", "Request List": "📋  Request List",
-                                        "Request Detail": "🔎  Request Detail", "Settings": "⚙️  Settings"}[p])
+        st.radio("Menu", nav_pages, key="nav", label_visibility="collapsed", on_change=_on_nav,
+                 format_func=lambda p: {"Dashboard": "📊  Dashboard", "Request List": "📋  Request List", "Settings": "⚙️  Settings"}[p])
         st.divider()
         if IS_DEMO_DB:
             st.warning("Pilot mode: 앱이 재시작되면 데이터가 초기화될 수 있습니다. 운영 전 README의 DB 연결을 해 주세요.", icon="⚠️")
@@ -1069,6 +1131,8 @@ def main():
     page = st.session_state.page
     if page != "Request Detail" and "req" in st.query_params:
         del st.query_params["req"]
+    if page != "New Request" and st.button("＋", key="fab_new", help="New Request – 새 서류 요청"):
+        goto("New Request"); st.rerun()
     {"Dashboard": page_dashboard, "New Request": page_new, "Request List": page_list,
      "Request Detail": page_detail, "Settings": page_settings}[page]()
 
