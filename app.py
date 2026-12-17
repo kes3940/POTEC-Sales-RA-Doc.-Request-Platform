@@ -19,10 +19,13 @@ import pandas as pd
 import sqlalchemy as sa
 import streamlit as st
 
+from geo import COUNTRY_GEO
+
 st.set_page_config(page_title="POTEC Document Request Platform", page_icon="📑", layout="wide")
 
 KST = ZoneInfo("Asia/Seoul")
-LOGO_PATH = Path(__file__).parent / "assets" / "potec_logo.png"
+ASSETS = Path(__file__).parent / "assets"
+LOGO_PATH = ASSETS / "potec_logo.png"
 
 # ═══════════════════════════════════════════════════════════════════════════
 # Brand colours (POTEC blue, gradient)
@@ -259,6 +262,19 @@ T_EVT = sa.Table(
     sa.Column("kind", sa.String(20), nullable=False),  # created / status / field / comment
     sa.Column("body", sa.Text),
 )
+REG_STATUSES = ["Registered", "In Progress", "Expired", "Withdrawn"]
+T_REG = sa.Table(
+    "rr_registrations", meta,
+    sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+    sa.Column("model", sa.String(100), nullable=False),
+    sa.Column("country_code", sa.String(2), nullable=False),
+    sa.Column("authority", sa.String(100)),
+    sa.Column("reg_no", sa.String(100)),
+    sa.Column("status", sa.String(20), nullable=False, server_default="Registered"),
+    sa.Column("reg_date", sa.Date),
+    sa.Column("expiry_date", sa.Date),
+    sa.Column("notes", sa.String(300)),
+)
 T_SET = sa.Table(
     "rr_settings", meta,
     sa.Column("key", sa.String(50), primary_key=True),
@@ -284,7 +300,7 @@ def get_engine():
     if eng.dialect.name == "postgresql":
         # Supabase 자동 REST API로 테이블이 노출되지 않도록 RLS를 켠다 (앱의 DB 계정은 영향 없음)
         with eng.begin() as c:
-            for t in ("rr_users", "rr_requests", "rr_events", "rr_settings"):
+            for t in ("rr_users", "rr_requests", "rr_events", "rr_settings", "rr_registrations"):
                 c.execute(sa.text(f"alter table {t} enable row level security"))
     with eng.begin() as c:
         if c.execute(sa.select(sa.func.count()).select_from(T_USERS)).scalar() == 0:
@@ -350,6 +366,54 @@ def list_events(request_id: int) -> list:
         return [dict(r) for r in c.execute(
             sa.select(T_EVT).where(T_EVT.c.request_id == request_id).order_by(T_EVT.c.created_at, T_EVT.c.id)
         ).mappings().all()]
+
+
+REG_COLS = ["model", "country_code", "authority", "reg_no", "status", "reg_date", "expiry_date", "notes"]
+
+
+def list_registrations() -> pd.DataFrame:
+    with ENG.connect() as c:
+        rows = c.execute(sa.select(T_REG).order_by(T_REG.c.model, T_REG.c.country_code)).mappings().all()
+    return pd.DataFrame(rows, columns=["id"] + REG_COLS)
+
+
+def replace_registrations(df: pd.DataFrame):
+    recs = []
+    for _, r in df.iterrows():
+        model = str(r.get("model") or "").strip()
+        cc = str(r.get("country_code") or "").strip().upper()[:2]
+        if not model or not cc:
+            continue
+        def d(v):
+            if v is None or (isinstance(v, float) and pd.isna(v)) or v is pd.NaT or str(v).strip() in ("", "NaT", "nan"):
+                return None
+            return pd.to_datetime(v).date()
+        status = str(r.get("status") or "Registered").strip()
+        recs.append(dict(model=model, country_code=cc, authority=str(r.get("authority") or "").strip() or None,
+                         reg_no=str(r.get("reg_no") or "").strip() or None,
+                         status=status if status in REG_STATUSES else "Registered",
+                         reg_date=d(r.get("reg_date")), expiry_date=d(r.get("expiry_date")),
+                         notes=str(r.get("notes") or "").strip() or None))
+    with ENG.begin() as c:
+        c.execute(T_REG.delete())
+        if recs:
+            c.execute(T_REG.insert(), recs)
+    return len(recs)
+
+
+SAMPLE_REGS = [
+    ("PRK-8000", "US", "FDA", "Registered"), ("PRK-8000", "JP", "PMDA", "Registered"), ("PRK-8000", "BR", "ANVISA", "Registered"),
+    ("PRK-8000", "MX", "COFEPRIS", "Registered"), ("PRK-8000", "IN", "CDSCO", "In Progress"), ("PRK-8000", "SA", "SFDA", "Registered"),
+    ("PRK-7000", "US", "FDA", "Registered"), ("PRK-7000", "VN", "DMEC", "Registered"), ("PRK-7000", "TH", "Thai FDA", "Registered"),
+    ("PRK-7000", "TR", "TITCK", "Registered"), ("PRK-7000", "RU", "Roszdravnadzor", "Withdrawn"), ("AKR 500", "CN", "NMPA", "Registered"),
+    ("AKR 500", "ID", "Kemenkes", "Registered"), ("AKR 500", "AE", "MOHAP", "Registered"), ("AKR 500", "AU", "TGA", "In Progress"),
+    ("PDR-9000", "JP", "PMDA", "In Progress"), ("PDR-9000", "CO", "INVIMA", "Registered"),
+]
+
+
+def load_sample_registrations():
+    df = pd.DataFrame([{"model": m, "country_code": c, "authority": a, "status": st_, "notes": "SAMPLE"} for m, c, a, st_ in SAMPLE_REGS])
+    replace_registrations(df)
 
 
 def safe_seg(s: str) -> str:
@@ -484,92 +548,69 @@ def mini_table(rows: list, key: str):
         c4.markdown(f"<span class='muted'>{r['created_at']:%Y-%m-%d}</span>", unsafe_allow_html=True)
 
 
-def monthly_completed_chart(rows: list):
-    done = [r for r in rows if r.get("delivered_date")]
-    if not done:
-        st.markdown("<div class='muted' style='padding:18px 0'>No completed requests yet. Delivered requests will be shown here by month.</div>", unsafe_allow_html=True)
+@st.cache_data
+def _asset(name: str) -> str:
+    return (ASSETS / name).read_text(encoding="utf-8")
+
+
+def registration_map(height: int | None = None):
+    regs = list_registrations()
+    if regs.empty:
+        st.markdown("<div class='card-title'>Global Registration Map by Model</div>", unsafe_allow_html=True)
+        st.info("아직 등록 현황 데이터가 없습니다. RA가 Settings → Registrations 에서 모델별 등록 국가를 입력하거나 엑셀(CSV)로 올리면 여기에 세계지도로 표시됩니다.")
+        if is_ra() and st.button("Load sample data (demo)"):
+            load_sample_registrations()
+            st.rerun()
         return
-    first = min(r["delivered_date"] for r in done).replace(day=1)
-    last = max(max(r["delivered_date"] for r in done), today_kst()).replace(day=1)
-    months = []
-    m = first
-    while m <= last:
-        months.append(m)
-        m = (m.replace(day=28) + timedelta(days=4)).replace(day=1)
-    months = months[-12:]  # 최근 12개월
-    purposes = [p for p in get_settings()["purposes"] if any((r["purpose"] or "Other") == p for r in done)]
-    purposes += sorted({r["purpose"] or "Other" for r in done} - set(purposes))
-    recs = []
-    for m in months:
-        nxt = (m.replace(day=28) + timedelta(days=4)).replace(day=1)
-        for p in purposes:
-            cum = sum(1 for r in done if (r["purpose"] or "Other") == p and r["delivered_date"] < nxt)
-            new = sum(1 for r in done if (r["purpose"] or "Other") == p and m <= r["delivered_date"] < nxt)
-            recs.append({"Month": m.strftime("%Y-%m"), "Category": p, "Cumulative": cum, "Completed in month": new})
-    df = pd.DataFrame(recs)
-    totals = df.groupby("Month", as_index=False)["Cumulative"].sum()
-    bars = alt.Chart(df).mark_bar(cornerRadiusTopLeft=3, cornerRadiusTopRight=3).encode(
-        x=alt.X("Month:N", title=None, axis=alt.Axis(labelAngle=0)),
-        y=alt.Y("Cumulative:Q", title="Cumulative completed requests", axis=alt.Axis(tickMinStep=1)),
-        color=alt.Color("Category:N", sort=purposes, scale=alt.Scale(domain=purposes, range=PALETTE[:len(purposes)]),
-                        legend=alt.Legend(orient="bottom", title=None, columns=3)),
-        order=alt.Order("Category:N"),
-        tooltip=["Month", "Category", "Cumulative", "Completed in month"],
-    )
-    text = alt.Chart(totals).mark_text(dy=-8, color=NAVY, fontWeight="bold").encode(x="Month:N", y="Cumulative:Q", text="Cumulative:Q")
-    st.altair_chart(vfont((bars + text).properties(height=300)), width="stretch")
-    st.caption("월말 기준 누적 완료 건 (Delivered/Closed), 요청 목적별 색상 · 최근 12개월")
+    rows = []
+    for _, r in regs.iterrows():
+        geo = COUNTRY_GEO.get(r["country_code"])
+        if not geo:
+            continue
+        num, lon, lat = geo
+        rows.append({"model": r["model"], "cc": r["country_code"], "num": num, "name": COUNTRIES.get(r["country_code"], r["country_code"]),
+                     "lon": lon, "lat": lat, "authority": r["authority"] or "", "reg_no": r["reg_no"] or "", "status": r["status"],
+                     "reg_date": str(r["reg_date"] or ""), "expiry": str(r["expiry_date"] or ""), "notes": r["notes"] or ""})
+    models = sorted({x["model"] for x in rows})
+    # orange = "In progress", grey = "Withdrawn" on the map, so models avoid those colours
+    model_palette = [c for c in PALETTE if c not in ("#F2A541", "#9AA5B1", "#C2A100", "#E4572E")]
+    colors = {m: model_palette[i % len(model_palette)] for i, m in enumerate(models)}
+    sample = bool((regs["notes"].fillna("") == "SAMPLE").any())
+    html = (_asset("reg_map.html")
+            .replace("__D3_ARRAY__", _asset("vendor/d3-array.min.js"))
+            .replace("__D3_GEO__", _asset("vendor/d3-geo.min.js"))
+            .replace("__TOPOJSON__", _asset("vendor/topojson-client.min.js"))
+            .replace("__WORLD__", _asset("vendor/countries-110m.json"))
+            .replace("__REGS__", json.dumps(rows, ensure_ascii=False).replace("</", "<\\/"))
+            .replace("__COLORS__", json.dumps(colors))
+            .replace("__SAMPLE__", "true" if sample else "false"))
+    if height is None:  # fit the country ranking list without empty space
+        n = len({x["num"] for x in rows if x["status"] != "Withdrawn"})
+        height = 690 + 28 * max(n, 4)
+    if hasattr(st, "iframe"):
+        st.iframe(html, height=height)
+    else:  # older Streamlit
+        import streamlit.components.v1 as components
+        components.html(html, height=height, scrolling=False)
 
 
 def page_dashboard():
     hero("Dashboard", f"Welcome, {me()['name']} · {today_kst():%B %d, %Y}")
     rows = list_requests()
     t = today_kst()
+    new = [r for r in rows if r["status"] == "submitted"]
     open_ = [r for r in rows if r["status"] in OPEN_STATUSES]
     overdue = [r for r in rows if is_overdue(r)]
-    week = [r for r in open_ if r.get("planned_date") and t <= r["planned_date"] <= t + timedelta(days=7)]
     done_month = [r for r in rows if r.get("delivered_date") and r["delivered_date"] >= t.replace(day=1)]
 
     m1, m2, m3, m4 = st.columns(4)
-    kpi(m1, len(open_), "Open requests")
-    kpi(m2, len(overdue), "Overdue (past planned date)", "alert" if overdue else "")
-    kpi(m3, len(week), "Due within 7 days", "soon")
-    kpi(m4, len(done_month), "Completed this month", "ok")
+    kpi(m1, len(new), "New Requests", "soon")
+    kpi(m2, len(open_), "Open Requests")
+    kpi(m3, len(overdue), "Overdue Requests", "alert" if overdue else "")
+    kpi(m4, len(done_month), "Completed This Month", "ok")
     st.write("")
-
-    c1, c2 = st.columns([1, 1.15])
-    with c1, st.container(border=True):
-        new = [r for r in rows if r["status"] == "submitted"]
-        st.markdown(f"<div class='card-title'>New Requests ({len(new)})</div>", unsafe_allow_html=True)
-        mini_table(new, "new")
-    with c2, st.container(border=True):
-        st.markdown("<div class='card-title'>Monthly Completed Requests (Cumulative)</div>", unsafe_allow_html=True)
-        monthly_completed_chart(rows)
-
-    if rows:
-        c3, c4 = st.columns(2)
-        with c3, st.container(border=True):
-            st.markdown("<div class='card-title'>By Status</div>", unsafe_allow_html=True)
-            s = pd.Series([r["status"] for r in rows]).value_counts()
-            df = pd.DataFrame({"key": s.index, "Requests": s.values})
-            df["Status"] = df["key"].map(STATUS)
-            order = [STATUS[k] for k in STATUS if k in set(df["key"])]
-            ch = alt.Chart(df).mark_bar(cornerRadiusEnd=5).encode(
-                y=alt.Y("Status:N", sort=order, title=None), x=alt.X("Requests:Q", title=None, axis=alt.Axis(tickMinStep=1)),
-                color=alt.Color("Status:N", scale=alt.Scale(domain=list(STATUS.values()), range=[STATUS_COLOR[k][1] for k in STATUS]), legend=None),
-                tooltip=["Status", "Requests"],
-            ).properties(height=max(120, 34 * len(df)))
-            st.altair_chart(vfont(ch), width="stretch")
-        with c4, st.container(border=True):
-            st.markdown("<div class='card-title'>By Country (all requests)</div>", unsafe_allow_html=True)
-            s = pd.Series([country_label(r["country_code"]) for r in rows]).value_counts().head(10)
-            df = pd.DataFrame({"Country": s.index, "Requests": s.values})
-            ch = alt.Chart(df).mark_bar(cornerRadiusEnd=5).encode(
-                y=alt.Y("Country:N", sort="-x", title=None), x=alt.X("Requests:Q", title=None, axis=alt.Axis(tickMinStep=1)),
-                color=alt.Color("Requests:Q", scale=alt.Scale(range=[SKY, NAVY]), legend=None),
-                tooltip=["Country", "Requests"],
-            ).properties(height=max(120, 34 * len(df)))
-            st.altair_chart(vfont(ch), width="stretch")
+    with st.container(border=True):
+        registration_map()
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -886,7 +927,7 @@ def sales_panel(r: dict):
 def page_settings():
     hero("Settings", "RA 전용: 사용자, 선택 목록, 서버 폴더 경로를 관리합니다.")
     s = get_settings()
-    t1, t2, t3 = st.tabs(["Users", "Lists", "Server Folder"])
+    t1, t4, t2, t3 = st.tabs(["Users", "Registrations", "Lists", "Server Folder"])
 
     with t1:
         st.caption("행을 추가·수정한 뒤 저장하세요. Role: sales / ra / admin. 퇴사자는 Active 체크를 해제하세요.")
@@ -917,6 +958,43 @@ def page_settings():
                         keep_ids.append(c.execute(T_USERS.insert().values(**vals)).inserted_primary_key[0])
                 c.execute(T_USERS.update().where(T_USERS.c.id.not_in(keep_ids)).values(active=False))
             st.success("Saved. (삭제한 행은 Inactive 로 바뀝니다)")
+            st.rerun()
+
+    with t4:
+        st.caption("모델별 해외 등록 현황입니다. 대시보드 세계지도에 그대로 표시됩니다. 행을 추가·수정·삭제한 뒤 저장하세요.")
+        regs = list_registrations().drop(columns=["id"])
+        edited_regs = st.data_editor(
+            regs, num_rows="dynamic", hide_index=True, width="stretch", key="regs_editor",
+            column_config={
+                "model": st.column_config.TextColumn("Model", required=True),
+                "country_code": st.column_config.SelectboxColumn("Country (ISO)", options=sorted(COUNTRIES), required=True,
+                                                                 help="ISO 2-letter code, e.g. BR = Brazil"),
+                "authority": st.column_config.TextColumn("Authority"),
+                "reg_no": st.column_config.TextColumn("Reg. No."),
+                "status": st.column_config.SelectboxColumn("Status", options=REG_STATUSES, required=True, default="Registered"),
+                "reg_date": st.column_config.DateColumn("Registered", format="YYYY-MM-DD"),
+                "expiry_date": st.column_config.DateColumn("Expiry", format="YYYY-MM-DD"),
+                "notes": st.column_config.TextColumn("Notes"),
+            },
+        )
+        b1, b2, b3 = st.columns([1, 1, 2])
+        if b1.button("Save registrations", type="primary"):
+            n = replace_registrations(edited_regs)
+            st.success(f"Saved {n} rows.")
+            st.rerun()
+        tmpl = (regs if not regs.empty else pd.DataFrame(columns=REG_COLS)).to_csv(index=False).encode("utf-8-sig")
+        b2.download_button("Download CSV", tmpl, file_name="registrations.csv", mime="text/csv")
+        with st.expander("Upload CSV / Excel (덮어쓰기)"):
+            st.caption("열 이름: model, country_code(ISO 2자리, 예: BR), authority, reg_no, status(Registered / In Progress / Expired / Withdrawn), reg_date, expiry_date, notes. 올리면 기존 데이터를 모두 바꿉니다.")
+            up = st.file_uploader("File", type=["csv", "xlsx"], label_visibility="collapsed")
+            if up is not None and st.button("Replace with uploaded file"):
+                df = pd.read_csv(up) if up.name.lower().endswith(".csv") else pd.read_excel(up)
+                df.columns = [str(c).strip().lower() for c in df.columns]
+                n = replace_registrations(df)
+                st.success(f"Imported {n} rows.")
+                st.rerun()
+        if (regs["notes"].fillna("") == "SAMPLE").any() and b3.button("Remove sample data"):
+            replace_registrations(regs[regs["notes"].fillna("") != "SAMPLE"])
             st.rerun()
 
     with t2:

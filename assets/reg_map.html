@@ -1,0 +1,221 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+:root{
+  --navy:#0B2A7A; --blue:#143296; --mid:#2F6FD0; --sky:#4FA3E0; --ice:#EAF2FD;
+  --ocean:#EEF4FC; --land:#D3DCE7; --land-line:#FFFFFF; --fg:#17202a; --muted:#5d6b78; --line:#D6E0EC;
+  --ok:#143296; --pr:#F2A541; --wd:#A3ADB8; --c:#143296;
+  --font:Verdana, Geneva, Tahoma, sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font);font-size:13px;color:var(--fg);background:transparent}
+.wrap{display:flex;flex-direction:column;gap:14px}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.title{font-size:17px;font-weight:700;color:var(--navy)}
+.sub{color:var(--muted);font-size:12px;margin-top:2px}
+.switch{display:flex;flex-wrap:wrap;gap:8px}
+.chip{--c:var(--blue);display:inline-flex;align-items:center;gap:7px;padding:7px 13px 7px 9px;border-radius:999px;
+  border:1.5px solid var(--line);background:#fff;color:var(--fg);font:700 12.5px var(--font);cursor:pointer;transition:all .15s}
+.chip:hover{border-color:var(--c)}
+.chip .dot{width:11px;height:11px;border-radius:50%;background:var(--c);flex:none}
+.chip .n{font-weight:400;color:var(--muted);font-size:11.5px}
+.chip[aria-pressed="true"]{background:var(--c);border-color:var(--c);color:#fff}
+.chip[aria-pressed="true"] .dot{background:#fff}
+.chip[aria-pressed="true"] .n{color:rgba(255,255,255,.85)}
+.mapcard{background:linear-gradient(180deg,#F5F9FE 0%,var(--ocean) 100%);border:1px solid var(--line);border-radius:14px;position:relative;overflow:hidden}
+svg{display:block;width:100%;height:auto}
+.country{fill:var(--land);stroke:var(--land-line);stroke-width:.5;transition:fill .25s}
+.country.on{cursor:pointer}
+.country.on:hover{filter:brightness(1.1)}
+.country.sel{stroke:var(--navy);stroke-width:1.4}
+.pin{cursor:pointer}
+.pin text{font:700 10px var(--font);fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.hq text{font:700 9px var(--font);fill:#fff;text-anchor:middle;dominant-baseline:central}
+.keys{position:absolute;left:12px;bottom:10px;display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;color:var(--muted);background:rgba(255,255,255,.88);padding:6px 10px;border-radius:8px}
+.keys span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+.tip{position:absolute;pointer-events:none;background:#fff;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12px;box-shadow:0 6px 18px rgba(11,42,122,.15);white-space:nowrap}
+.grid{display:grid;grid-template-columns:minmax(0,330px) minmax(0,1fr);gap:14px}
+@media (max-width:820px){.grid{grid-template-columns:1fr}.keys{position:static;margin:0 10px 10px}}
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-width:0}
+.panel h2{margin:0 0 10px;font-size:14px;font-weight:700;color:var(--navy);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.panel h2 small{font-weight:400;color:var(--muted);font-size:11.5px}
+.rank{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;max-height:330px;overflow:auto}
+.rank button{width:100%;display:grid;grid-template-columns:120px 1fr 28px;align-items:center;gap:10px;padding:6px 8px;border:0;border-radius:8px;background:transparent;color:var(--fg);font:400 12.5px var(--font);text-align:left;cursor:pointer}
+.rank button:hover,.rank button.sel{background:var(--ice)}
+.bar{height:8px;border-radius:4px;background:#EEF2F7;overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.rank .v{font-weight:700;text-align:right}
+.empty{color:var(--muted);font-size:12.5px;padding:8px 0}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.tag{display:inline-block;font:700 10.5px var(--font);padding:2px 8px;border-radius:999px;color:#fff;white-space:nowrap}
+.st-Registered{background:#2BAE66}.st-InProgress{background:var(--pr)}.st-Withdrawn{background:var(--wd)}.st-Expired{background:#E4572E}
+.mdl{display:inline-block;font:700 10.5px var(--font);padding:2px 7px;border-radius:5px;color:#fff}
+.sample{background:#FFF4D6;color:#8A5A00;border-radius:8px;padding:6px 10px;font-size:12px}
+</style></head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="title">Global Registration Map by Model</div>
+      <div class="sub">모델을 선택하면 등록 국가가 지도에 표시됩니다. 국가나 핀을 클릭하면 상세가 나옵니다.</div>
+    </div>
+  </div>
+  <div id="sampleNote" class="sample" hidden>SAMPLE DATA – 실제 등록 현황이 아닙니다. Settings → Registrations 에서 실제 데이터로 바꿔 주세요.</div>
+  <nav class="switch" id="switch"></nav>
+  <div class="mapcard" id="mapcard">
+    <svg id="map" viewBox="0 0 960 470" role="img" aria-label="Registered countries by model"></svg>
+    <div class="keys" id="keys"></div>
+    <div class="tip" id="tip" hidden></div>
+  </div>
+  <div class="grid">
+    <section class="panel"><h2 id="rankTitle">Registrations by Country</h2><ul class="rank" id="rank"></ul></section>
+    <section class="panel"><h2 id="detailTitle">Details</h2><div id="detail"></div></section>
+  </div>
+</div>
+<script>__D3_ARRAY__</script>
+<script>__D3_GEO__</script>
+<script>__TOPOJSON__</script>
+<script>
+const TOPO = __WORLD__;
+const REGS = __REGS__;          // [{model, cc, num, name, lon, lat, authority, reg_no, status, reg_date, expiry, notes}]
+const MODEL_COLORS = __COLORS__;
+const SAMPLE = __SAMPLE__;
+const KR = [127.8, 36.3];
+document.getElementById('sampleNote').hidden = !SAMPLE;
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const models = [...new Set(REGS.map(r => r.model))].sort();
+const colorOf = m => MODEL_COLORS[m] || '#143296';
+const byNum = {};   // num -> info
+for (const r of REGS) { byNum[r.num] ??= {cc:r.cc, name:r.name, lon:r.lon, lat:r.lat}; }
+
+let cur = 'ALL', sel = null;
+
+// chips
+const sw = document.getElementById('switch');
+const countriesFor = m => new Set(REGS.filter(r => (m==='ALL' || r.model===m) && r.status!=='Withdrawn').map(r => r.num));
+for (const m of ['ALL', ...models]) {
+  const b = document.createElement('button'); b.type='button'; b.className='chip'; b.id='chip-'+m;
+  b.style.setProperty('--c', m==='ALL' ? '#143296' : colorOf(m));
+  const n = new Set(REGS.filter(r => (m==='ALL'||r.model===m) && r.status==='Registered').map(r=>r.num)).size;
+  b.innerHTML = `<span class="dot"></span><span>${m==='ALL' ? 'All models' : esc(m)}</span><span class="n">${n} ${n===1?"country":"countries"}</span>`;
+  b.onclick = () => { cur = m; sel = null; render(); };
+  sw.appendChild(b);
+}
+
+// map
+const svg = document.getElementById('map'), W = 960, H = 470, NS = 'http://www.w3.org/2000/svg';
+const proj = d3.geoNaturalEarth1().rotate([-150, 0]).fitExtent([[6,6],[W-6,H-6]], {type:'Sphere'});
+const path = d3.geoPath(proj);
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); (parent||svg).appendChild(e); return e; };
+el('path', {d: path({type:'Sphere'}), fill:'url(#oc)'});
+const defs = el('defs', {}); const lg = el('linearGradient', {id:'oc', x1:0, y1:0, x2:0, y2:1}, defs);
+el('stop', {offset:'0%', 'stop-color':'#F7FAFE'}, lg); el('stop', {offset:'100%', 'stop-color':'#E6EFFA'}, lg);
+el('path', {d: path(d3.geoGraticule10()), fill:'none', stroke:'#D6E0EC', 'stroke-width':.4});
+const feats = topojson.feature(TOPO, TOPO.objects.countries).features.filter(f => f.properties.name !== 'Antarctica');
+const gC = el('g', {});
+const cEls = feats.map(f => { const p = el('path', {d: path(f), class:'country', 'data-id': f.id}, gC); p._id = f.id; return p; });
+const gPins = el('g', {});
+const [kx, ky] = proj(KR);
+const hq = el('g', {class:'hq', transform:`translate(${kx},${ky})`});
+el('circle', {r:4, fill:'#0B2A7A'}, hq); el('rect', {x:4, y:-22, width:26, height:14, rx:3, fill:'#0B2A7A'}, hq);
+const hqt = el('text', {x:17, y:-15}, hq); hqt.textContent = 'HQ';
+
+const tip = document.getElementById('tip'), card = document.getElementById('mapcard');
+function rowsFor(num) { return REGS.filter(r => r.num===num && (cur==='ALL' || r.model===cur)); }
+function showTip(ev, num) {
+  const rs = rowsFor(num); if (!rs.length) return;
+  const info = byNum[num];
+  const reg = rs.filter(r => r.status==='Registered').map(r => esc(r.model));
+  const pr = rs.filter(r => r.status==='In Progress').map(r => esc(r.model));
+  tip.innerHTML = `<b>${esc(info.name)}</b>${rs[0].authority ? ' · '+esc(rs[0].authority) : ''}<br>` +
+    (reg.length ? `Registered: ${reg.join(', ')}` : '') + (pr.length ? `<br>In progress: ${pr.join(', ')}` : '');
+  tip.hidden = false;
+  const r = card.getBoundingClientRect();
+  let x = ev.clientX - r.left + 12, y = ev.clientY - r.top + 12;
+  if (x + tip.offsetWidth > r.width) x -= tip.offsetWidth + 24;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+const hideTip = () => tip.hidden = true;
+function pinPath(s){ const r = 10*s; return `M0 0 C ${-r*.35} ${-r*.9} ${-r} ${-r*1.35} ${-r} ${-r*2.05} A ${r} ${r} 0 1 1 ${r} ${-r*2.05} C ${r} ${-r*1.35} ${r*.35} ${-r*.9} 0 0 Z`; }
+
+function stateOf(num) {
+  const rs = rowsFor(num);
+  if (rs.some(r => r.status==='Registered')) return 'ok';
+  if (rs.some(r => r.status==='In Progress')) return 'pr';
+  if (rs.length) return 'wd';
+  return null;
+}
+
+function render() {
+  for (const m of ['ALL', ...models]) document.getElementById('chip-'+m).setAttribute('aria-pressed', m===cur);
+  const col = cur==='ALL' ? '#143296' : colorOf(cur);
+  const nums = new Set(REGS.filter(r => cur==='ALL' || r.model===cur).map(r => r.num));
+  for (const p of cEls) {
+    const st = nums.has(p._id) ? stateOf(p._id) : null;
+    p.setAttribute('class', 'country' + (st ? ' on' : '') + (p._id===sel ? ' sel' : ''));
+    p.style.fill = st==='ok' ? col : st==='pr' ? '#F2A541' : st==='wd' ? '#A3ADB8' : '';
+    p.style.fillOpacity = st==='ok' && cur==='ALL' ? Math.min(1, .45 + .18 * new Set(rowsFor(p._id).filter(r=>r.status==='Registered').map(r=>r.model)).size) : '';
+    p.onmousemove = st ? (ev => showTip(ev, p._id)) : null;
+    p.onmouseleave = hideTip;
+    p.onclick = st ? (() => { sel = p._id; render(); }) : null;
+  }
+  // pins: number of registered models (ALL) or 1 per country (single model)
+  gPins.innerHTML = '';
+  const pins = [];
+  for (const num of nums) {
+    const rs = rowsFor(num).filter(r => r.status==='Registered');
+    if (!rs.length) continue;
+    const info = byNum[num]; const xy = proj([info.lon, info.lat]); if (!xy) continue;
+    pins.push({num, x:xy[0], y:xy[1], n: new Set(rs.map(r=>r.model)).size});
+  }
+  pins.sort((a,b) => a.y-b.y);
+  for (const p of pins) {
+    const s = p.num===sel ? 1.2 : 1;
+    const g = el('g', {class:'pin', transform:`translate(${p.x},${p.y})`, tabindex:0}, gPins);
+    el('path', {d: pinPath(s), fill: col, stroke:'#fff', 'stroke-width':1.5}, g);
+    const t = el('text', {y: -20.5*s}, g); t.textContent = p.n;
+    g.onmousemove = ev => showTip(ev, p.num); g.onmouseleave = hideTip;
+    g.onclick = () => { sel = p.num; render(); };
+  }
+  document.getElementById('keys').innerHTML =
+    `<span><i class="sw" style="background:${col}"></i>Registered</span><span><i class="sw" style="background:#F2A541"></i>In progress</span><span><i class="sw" style="background:#A3ADB8"></i>Withdrawn / expired only</span><span>Pin = number of registered models</span>`;
+  renderRank(nums); renderDetail();
+}
+
+function renderRank(nums) {
+  const rows = [...nums].map(num => {
+    const rs = rowsFor(num).filter(r => r.status==='Registered');
+    const ms = [...new Set(rs.map(r => r.model))];
+    return {num, ms, tot: ms.length};
+  }).filter(r => r.tot).sort((a,b) => b.tot-a.tot || byNum[a.num].name.localeCompare(byNum[b.num].name));
+  const max = Math.max(1, ...rows.map(r => r.tot));
+  document.getElementById('rankTitle').innerHTML = `Registrations by Country <small>${cur==='ALL' ? 'all models' : esc(cur)} · ${rows.length} ${rows.length===1?"country":"countries"}</small>`;
+  const ul = document.getElementById('rank'); ul.innerHTML = '';
+  if (!rows.length) { ul.innerHTML = '<li class="empty">No registered countries yet.</li>'; return; }
+  for (const r of rows) {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button'; b.className = r.num===sel ? 'sel' : '';
+    b.innerHTML = `<span>${esc(byNum[r.num].name)}</span><span class="bar">${r.ms.map(m => `<i style="width:${100/max}%;background:${colorOf(m)}"></i>`).join('')}</span><span class="v">${r.tot}</span>`;
+    b.onclick = () => { sel = r.num; render(); };
+    li.appendChild(b); ul.appendChild(li);
+  }
+}
+
+function renderDetail() {
+  const t = document.getElementById('detailTitle'), box = document.getElementById('detail');
+  if (!sel) { t.innerHTML = 'Details'; box.innerHTML = '<p class="empty">지도의 국가·핀 또는 왼쪽 목록에서 국가를 선택하세요.</p>'; return; }
+  const rs = rowsFor(sel);
+  t.innerHTML = `${esc(byNum[sel].name)} <small>${rs.filter(r=>r.status==='Registered').length} registered</small>`;
+  if (!rs.length) { box.innerHTML = '<p class="empty">No registrations for this model.</p>'; return; }
+  box.innerHTML = `<div class="tbl"><table><thead><tr><th>Model</th><th>Authority</th><th>Reg. No.</th><th>Registered</th><th>Expiry</th><th>Status</th></tr></thead><tbody>${
+    rs.map(r => `<tr><td><span class="mdl" style="background:${colorOf(r.model)}">${esc(r.model)}</span></td><td>${esc(r.authority)||'—'}</td><td>${esc(r.reg_no)||'—'}</td><td>${esc(r.reg_date)||'—'}</td><td>${esc(r.expiry)||'—'}</td><td><span class="tag st-${String(r.status).replace(/\W/g,'')}">${esc(r.status)}</span></td></tr>`).join('')
+  }</tbody></table></div>`;
+}
+render();
+</script>
+</body></html>

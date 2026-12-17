@@ -1,0 +1,4 @@
+Vendored libraries (unmodified):
+- d3-array, d3-geo (ISC License, Mike Bostock) https://github.com/d3
+- topojson-client (ISC License, Mike Bostock) https://github.com/topojson/topojson-client
+- world-atlas countries-110m.json (ISC License; data from Natural Earth, public domain) https://github.com/topojson/world-atlas
