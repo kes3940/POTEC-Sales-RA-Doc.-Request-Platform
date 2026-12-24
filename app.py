@@ -155,6 +155,9 @@ def inject_css():
   [data-testid="stSidebar"] button {{ background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.45); }}
   [data-testid="stSidebar"] button:hover {{ background: rgba(255,255,255,0.25); }}
   [data-testid="stSidebar"] [role="radiogroup"] label {{ padding: 6px 8px; border-radius: 8px; }}
+  [data-testid="stSidebar"] [data-testid="stLinkButton"] a {{ background: #FFFFFF; border: none; box-shadow: 0 3px 10px rgba(0,0,0,0.18); }}
+  [data-testid="stSidebar"] [data-testid="stLinkButton"] a * {{ color: {NAVY} !important; font-weight: 700; }}
+  [data-testid="stSidebar"] [data-testid="stLinkButton"] a:hover {{ background: {ICE}; }}
   [data-testid="stSidebar"] [role="radiogroup"] label:hover {{ background: rgba(255,255,255,0.12); }}
   .logo-card {{ background: #FFFFFF; border-radius: 14px; padding: 14px 16px 10px; margin: -8px 0 14px;
                box-shadow: 0 4px 14px rgba(0,0,0,0.18); text-align: center; }}
