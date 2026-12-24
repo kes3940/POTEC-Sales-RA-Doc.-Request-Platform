@@ -160,9 +160,10 @@ def inject_css():
   [data-testid="stSidebar"] [data-testid="stLinkButton"] a * {{ color: {NAVY} !important; font-weight: 700; }}
   [data-testid="stSidebar"] [data-testid="stLinkButton"] a:hover {{ background: {ICE}; }}
   [data-testid="stSidebar"] [role="radiogroup"] label:hover {{ background: rgba(255,255,255,0.12); }}
-  .logo-card {{ background: #FFFFFF; border-radius: 14px; padding: 18px 16px; margin: -8px 0 14px;
+  .logo-card {{ background: #FFFFFF; border-radius: 14px; padding: 20px 18px; margin: -8px 0 14px;
+               display: flex; align-items: center; justify-content: center;
                box-shadow: 0 4px 14px rgba(0,0,0,0.18); text-align: center; }}
-  .logo-card img {{ width: 100%; max-width: 170px; image-rendering: auto; }}
+  .logo-card img {{ display: block; width: 150px; max-width: 100%; height: auto; margin: 0 auto; }}
   .logo-card .sub {{ color: {BLUE} !important; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; margin-top: 6px; white-space: nowrap; }}
   .hero {{ background: linear-gradient(100deg, {NAVY} 0%, {BLUE} 40%, {MID} 75%, {SKY} 100%);
            border-radius: 16px; padding: 22px 28px; margin-bottom: 18px; color: #FFFFFF; }}
@@ -198,6 +199,20 @@ def inject_css():
       display: flex; align-items: center; justify-content: center; padding: 0; }}
   .st-key-fab_new button p, .st-key-fab_new a p {{ font-size: 30px !important; font-weight: 400; line-height: 1; color: #FFFFFF !important; }}
   .st-key-fab_new button:hover, .st-key-fab_new a:hover {{ background: linear-gradient(135deg, {NAVY} 0%, {MID} 100%); color: #FFFFFF; }}
+  /* loading indicator: spinner in the middle of the screen while the app is working */
+  @keyframes potec-spin {{ to {{ transform: rotate(360deg); }} }}
+  @keyframes potec-show {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}
+  .stApp::after, .stApp::before {{ display: none; position: fixed; left: 50%; z-index: 100000; pointer-events: none; }}
+  .stApp::after {{ content: ""; top: 50%; width: 54px; height: 54px; margin: -46px 0 0 -27px; border-radius: 50%;
+      border: 5px dotted {MID}; border-top-color: {NAVY}; box-sizing: border-box; z-index: 100001; }}
+  .stApp::before {{ content: "Loading…"; top: 50%; width: 150px; height: 128px; margin: -64px 0 0 -75px; box-sizing: border-box;
+      padding-top: 92px; text-align: center; background: rgba(255,255,255,.97); border-radius: 18px;
+      box-shadow: 0 10px 30px rgba(11,42,122,.22); color: {NAVY}; font-size: 13px; font-weight: 700; letter-spacing: .04em; }}
+  .stApp:has([data-testid^="stStatusWidgetRunning"])::after, .stApp:has([data-stale="true"])::after {{
+      display: block; animation: potec-spin 1s linear infinite, potec-show .3s ease-out .25s both; }}
+  .stApp:has([data-testid^="stStatusWidgetRunning"])::before, .stApp:has([data-stale="true"])::before {{
+      display: block; animation: potec-show .3s ease-out .25s both; }}
+  [data-stale="true"] {{ opacity: .55 !important; transition: opacity .2s; }}
   /* overlay containers: no negative markdown margins, so the invisible button covers the whole card/row */
   [class*="st-key-kpibox_"] [data-testid="stMarkdownContainer"], .st-key-logo_home [data-testid="stMarkdownContainer"],
   [class*="st-key-lrow_"] [data-testid="stMarkdownContainer"], .st-key-ltable [data-testid="stMarkdownContainer"] {{ margin-bottom: 0 !important; }}
@@ -218,9 +233,9 @@ def inject_css():
   [data-testid="stSidebar"] .st-key-navmenu button > div {{ justify-content: flex-start; width: 100%; }}
   .st-key-navmenu {{ border-top: 1px solid rgba(255,255,255,0.28); }}
   [data-testid="stSidebar"] .st-key-navmenu button {{ background: transparent; border: none; border-bottom: 1px solid rgba(255,255,255,0.28);
-      border-radius: 0; justify-content: flex-start; padding: 13px 14px; min-height: 0; }}
+      border-radius: 0; justify-content: flex-start; padding: 10px 14px; min-height: 0; }}
   [data-testid="stSidebar"] .st-key-navmenu button:hover {{ background: rgba(255,255,255,0.12); }}
-  [data-testid="stSidebar"] .st-key-navmenu button p {{ font-size: 17px !important; white-space: nowrap; }}
+  [data-testid="stSidebar"] .st-key-navmenu button p {{ font-size: 15px !important; white-space: nowrap; }}
   [data-testid="stSidebar"] .st-key-navmenu [class*="st-key-navon_"] button {{ background: rgba(255,255,255,0.18); box-shadow: inset 4px 0 0 #FFFFFF; }}
   [data-testid="stSidebar"] .st-key-navmenu [class*="st-key-navon_"] button p {{ font-weight: 700; }}
   /* request list: header + whole-row click */
