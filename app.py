@@ -9,6 +9,7 @@
 """
 
 import base64
+import html as html_lib
 import json
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -159,7 +160,7 @@ def inject_css():
   [data-testid="stSidebar"] [data-testid="stLinkButton"] a * {{ color: {NAVY} !important; font-weight: 700; }}
   [data-testid="stSidebar"] [data-testid="stLinkButton"] a:hover {{ background: {ICE}; }}
   [data-testid="stSidebar"] [role="radiogroup"] label:hover {{ background: rgba(255,255,255,0.12); }}
-  .logo-card {{ background: #FFFFFF; border-radius: 14px; padding: 14px 16px 10px; margin: -8px 0 14px;
+  .logo-card {{ background: #FFFFFF; border-radius: 14px; padding: 18px 16px; margin: -8px 0 14px;
                box-shadow: 0 4px 14px rgba(0,0,0,0.18); text-align: center; }}
   .logo-card img {{ width: 100%; max-width: 170px; image-rendering: auto; }}
   .logo-card .sub {{ color: {BLUE} !important; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; margin-top: 6px; white-space: nowrap; }}
@@ -184,17 +185,57 @@ def inject_css():
   div[data-testid="stVerticalBlockBorderWrapper"] {{ border-radius: 14px; }}
   /* clickable KPI cards: an invisible button covers the whole card */
   [class*="st-key-kpibox_"] {{ position: relative; }}
-  [class*="st-key-kpibox_"] .stButton {{ position: absolute; inset: 0; z-index: 2; }}
+  [class*="st-key-kpibox_"] [data-testid="stElementContainer"]:has(.stButton) {{ position: absolute !important; inset: 0; z-index: 2; width: auto !important; height: auto !important; margin: 0; }}
+  [class*="st-key-kpibox_"] .stButton {{ position: absolute; inset: 0; }}
   [class*="st-key-kpibox_"] .stButton button {{ width: 100%; height: 100%; opacity: 0; cursor: pointer; }}
   [class*="st-key-kpibox_"] .kpi {{ transition: transform .12s, box-shadow .12s; }}
   [class*="st-key-kpibox_"]:hover .kpi {{ transform: translateY(-2px); box-shadow: 0 6px 16px rgba(20,50,150,.18); }}
   .kpi .go {{ float: right; color: {MID}; font-size: 12px; font-weight: 700; margin-top: 14px; }}
   /* floating "+" button (new request) */
   .st-key-fab_new {{ position: fixed; right: 34px; bottom: 34px; z-index: 1000; width: auto !important; }}
-  .st-key-fab_new button {{ width: 58px; height: 58px; border-radius: 50%; border: none; color: #FFFFFF;
-      background: linear-gradient(135deg, {BLUE} 0%, {SKY} 100%); box-shadow: 0 6px 18px rgba(11,42,122,.35); }}
-  .st-key-fab_new button p {{ font-size: 30px !important; font-weight: 400; line-height: 1; color: #FFFFFF; }}
-  .st-key-fab_new button:hover {{ background: linear-gradient(135deg, {NAVY} 0%, {MID} 100%); color: #FFFFFF; }}
+  .st-key-fab_new button, .st-key-fab_new a {{ width: 58px; height: 58px; border-radius: 50%; border: none; color: #FFFFFF;
+      background: linear-gradient(135deg, {BLUE} 0%, {SKY} 100%); box-shadow: 0 6px 18px rgba(11,42,122,.35);
+      display: flex; align-items: center; justify-content: center; padding: 0; }}
+  .st-key-fab_new button p, .st-key-fab_new a p {{ font-size: 30px !important; font-weight: 400; line-height: 1; color: #FFFFFF !important; }}
+  .st-key-fab_new button:hover, .st-key-fab_new a:hover {{ background: linear-gradient(135deg, {NAVY} 0%, {MID} 100%); color: #FFFFFF; }}
+  /* overlay containers: no negative markdown margins, so the invisible button covers the whole card/row */
+  [class*="st-key-kpibox_"] [data-testid="stMarkdownContainer"], .st-key-logo_home [data-testid="stMarkdownContainer"],
+  [class*="st-key-lrow_"] [data-testid="stMarkdownContainer"], .st-key-ltable [data-testid="stMarkdownContainer"] {{ margin-bottom: 0 !important; }}
+  [class*="st-key-kpibox_"] [data-testid="stElementContainer"], .st-key-logo_home [data-testid="stElementContainer"],
+  [class*="st-key-lrow_"] [data-testid="stElementContainer"] {{ margin-bottom: 0 !important; }}
+  /* sidebar: clickable logo (→ Dashboard) */
+  .st-key-logo_home {{ position: relative; }}
+  .st-key-logo_home [data-testid="stVerticalBlock"], .st-key-logo_home {{ gap: 0 !important; }}
+  [class*="st-key-kpibox_"], [class*="st-key-kpibox_"] [data-testid="stVerticalBlock"] {{ gap: 0 !important; }}
+  .st-key-logo_home [data-testid="stElementContainer"]:has(.stButton) {{ position: absolute !important; inset: 0; z-index: 2; width: auto !important; height: auto !important; margin: 0; }}
+  .st-key-logo_home .stButton {{ position: absolute; inset: 0; }}
+  .st-key-logo_home .stButton button {{ width: 100%; height: 100%; opacity: 0; cursor: pointer; }}
+  .st-key-logo_home:hover .logo-card {{ box-shadow: 0 6px 20px rgba(0,0,0,0.30); }}
+  .platform-name {{ color: #FFFFFF; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-align: center;
+                    white-space: nowrap; margin: -4px 0 18px; opacity: .95; }}
+  /* sidebar menu: plain text items separated by thin translucent lines */
+  .st-key-navmenu, .st-key-navmenu [data-testid="stVerticalBlock"] {{ gap: 0 !important; }}
+  [data-testid="stSidebar"] .st-key-navmenu button > div {{ justify-content: flex-start; width: 100%; }}
+  .st-key-navmenu {{ border-top: 1px solid rgba(255,255,255,0.28); }}
+  [data-testid="stSidebar"] .st-key-navmenu button {{ background: transparent; border: none; border-bottom: 1px solid rgba(255,255,255,0.28);
+      border-radius: 0; justify-content: flex-start; padding: 13px 14px; min-height: 0; }}
+  [data-testid="stSidebar"] .st-key-navmenu button:hover {{ background: rgba(255,255,255,0.12); }}
+  [data-testid="stSidebar"] .st-key-navmenu button p {{ font-size: 17px !important; white-space: nowrap; }}
+  [data-testid="stSidebar"] .st-key-navmenu [class*="st-key-navon_"] button {{ background: rgba(255,255,255,0.18); box-shadow: inset 4px 0 0 #FFFFFF; }}
+  [data-testid="stSidebar"] .st-key-navmenu [class*="st-key-navon_"] button p {{ font-weight: 700; }}
+  /* request list: header + whole-row click */
+  .st-key-ltable, .st-key-ltable [data-testid="stVerticalBlock"] {{ gap: 0 !important; }}
+  .lgrid {{ display: grid; grid-template-columns: 1.25fr 1.3fr 1.25fr 1.1fr 1.9fr .95fr 1.15fr .95fr 1.3fr 1.3fr; gap: 10px;
+            align-items: center; padding: 10px 12px; font-size: 13px; border-bottom: 1px solid #E3EAF5; }}
+  .lgrid > div {{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
+  .lhead {{ background: #DCE8FA; color: {NAVY}; font-weight: 700; border-radius: 10px 10px 0 0; border-bottom: 2px solid #B9CDEE; }}
+  .lrow {{ background: #FFFFFF; color: #1d2433; transition: background .1s; }}
+  .lrow .rno {{ font-weight: 700; color: {BLUE}; }}
+  [class*="st-key-lrow_"] {{ position: relative; }}
+  [class*="st-key-lrow_"] [data-testid="stElementContainer"]:has(.stButton) {{ position: absolute !important; inset: 0; z-index: 2; width: auto !important; height: auto !important; margin: 0; }}
+  [class*="st-key-lrow_"] .stButton {{ position: absolute; inset: 0; }}
+  [class*="st-key-lrow_"] .stButton button {{ width: 100%; height: 100%; opacity: 0; cursor: pointer; }}
+  [class*="st-key-lrow_"]:hover .lrow {{ background: {ICE}; box-shadow: inset 4px 0 0 {MID}; }}
   /* priority pills coloured like the list badges (High red, Medium orange, Low green) */
   [class*="st-key-nf_prio_"] button {{ border-width: 2px; font-weight: 700; }}
   [class*="st-key-nf_prio_"] button:nth-of-type(1) {{ border-color: #E4572E; color: #C0352B; }}
@@ -734,6 +775,16 @@ def is_ra() -> bool:
 NAV_PARENT = {"New Request": "Request List", "Request Detail": "Request List"}
 
 
+def new_request_button(label: str, key: str, **kw):
+    """New Request = Google Form (opens in a new tab). Falls back to the in-app form only in pilot mode."""
+    url = gs_form_url() if USE_SHEETS else ""
+    if url:
+        st.link_button(label, url, key=key, help="Google Form 이 새 탭으로 열립니다.", **kw)
+    elif st.button(label, key=key, **kw):
+        goto("New Request")
+        st.rerun()
+
+
 def goto(page: str, list_view: str | None = None):
     """Move to a page on the next run (applied in main() before widgets are drawn)."""
     st.session_state["_goto"] = page
@@ -770,7 +821,7 @@ def _asset(name: str) -> str:
 def registration_map(height: int | None = None):
     regs = list_registrations()
     if regs.empty:
-        st.markdown("<div class='card-title'>Global Registration Map by Model</div>", unsafe_allow_html=True)
+        st.markdown("<div class='card-title'>Global Registration</div>", unsafe_allow_html=True)
         st.info("아직 등록 현황 데이터가 없습니다. RA가 Settings → Registrations 에서 모델별 등록 국가를 입력하거나 엑셀(CSV)로 올리면 여기에 세계지도로 표시됩니다.")
         if is_ra() and st.button("Load sample data (demo)"):
             load_sample_registrations()
@@ -809,7 +860,7 @@ def registration_map(height: int | None = None):
 
 
 def page_dashboard():
-    hero("Dashboard", f"Welcome, {me()['name']} · {today_kst():%B %d, %Y}")
+    hero("Dashboard", "Welcome RA &amp; Sales Document Request Platform")
     rows = list_requests()
     t = today_kst()
     new = [r for r in rows if r["status"] == "submitted"]
@@ -821,8 +872,8 @@ def page_dashboard():
     sp.markdown("<div class='muted' style='padding-top:8px'>숫자 카드를 누르면 해당 요청만 목록에서 볼 수 있습니다.</div>", unsafe_allow_html=True)
     if b1.button("📋 All Requests", width="stretch"):
         goto("Request List", "All"); st.rerun()
-    if b2.button("＋ New Request", type="primary", width="stretch"):
-        goto("New Request"); st.rerun()
+    with b2:
+        new_request_button("＋ New Request", "dash_new", type="primary", width="stretch")
 
     cards = [("new", len(new), "New Requests", "soon", "New"),
              ("open", len(open_), "Open Requests", "", "Open"),
@@ -926,14 +977,55 @@ def to_frame(rows: list) -> pd.DataFrame:
     } for r in rows])
 
 
+PAGE_SIZE = 50
+LIST_HEAD = ["Request No.", "Requested", "Country", "Model(s)", "Documents", "Priority", "Requester", "RA Owner", "Planned", "Status"]
+PRIORITY_COLOR = {"High": ("#FDE7E1", "#C0352B"), "Medium": ("#FFF1DC", "#B7701B"), "Low": ("#E3F5EA", "#1E7F4A")}
+
+
+def _esc(v) -> str:
+    return html_lib.escape(str(v if v is not None else ""))
+
+
+def request_table(rows: list):
+    """Request list as rows: click anywhere on a row to open its detail page."""
+    pages = max(1, -(-len(rows) // PAGE_SIZE))
+    pg = 1
+    if pages > 1:
+        pg = st.number_input(f"Page (1–{pages})", 1, pages, 1, key="list_page", width=160)
+    chunk = rows[(pg - 1) * PAGE_SIZE: pg * PAGE_SIZE]
+    with st.container(key="ltable"):
+        st.markdown("<div class='lgrid lhead'>" + "".join(f"<div>{h}</div>" for h in LIST_HEAD) + "</div>", unsafe_allow_html=True)
+        for r in chunk:
+            p = priority_of(r)
+            pbg, pfg = PRIORITY_COLOR.get(p, ("#EEE", "#333"))
+            cells = [
+                f"<div class='rno'>{_esc(r['req_no'])}{' ⚠️' if is_overdue(r) else ''}</div>",
+                f"<div>{_esc(r['created_at'].date() if r['created_at'] else '')}</div>",
+                f"<div title='{_esc(country_label(r['country_code']))}'>{_esc(country_label(r['country_code']))}</div>",
+                f"<div title='{_esc(', '.join(r['models']))}'>{_esc(', '.join(r['models']))}</div>",
+                f"<div title='{_esc(', '.join(r['documents']))}'>{_esc(', '.join(r['documents']))}</div>",
+                f"<div><span class='badge' style='background:{pbg};color:{pfg}'>{_esc(p)}</span></div>",
+                f"<div>{_esc(r['requester'])}</div>",
+                f"<div>{_esc(r.get('assignee') or '—')}</div>",
+                f"<div>{_esc(r['planned_date'] or '—')}</div>",
+                f"<div>{badge(r['status'])}</div>",
+            ]
+            with st.container(key=f"lrow_{r['req_no']}"):
+                st.markdown("<div class='lgrid lrow'>" + "".join(cells) + "</div>", unsafe_allow_html=True)
+                if st.button(r["req_no"], key=f"open_{r['req_no']}"):
+                    go_detail(r["req_no"])
+                    st.rerun()
+    st.write("")
+
+
 def page_list():
     hero("Request List", "행의 아무 곳이나 클릭하면 상세 화면으로 이동합니다.")
     rows = list_requests()
     t = today_kst()
     h1, h2 = st.columns([6, 1.6])
     h1.markdown("<div class='card-title' style='padding-top:6px'>All Document Requests</div>", unsafe_allow_html=True)
-    if h2.button("＋ New Request", type="primary", width="stretch", key="list_new"):
-        goto("New Request"); st.rerun()
+    with h2:
+        new_request_button("＋ New Request", "list_new", type="primary", width="stretch")
     c1, c2, c3, c4 = st.columns([1.3, 1.3, 1, 2])
     view = c1.selectbox("View", LIST_VIEWS, key="list_view")
     used = sorted({r["country_code"] for r in rows}, key=lambda c: country_label(c))
@@ -965,16 +1057,7 @@ def page_list():
         st.info("No requests match the filters.")
         return
     df = to_frame(filtered)
-    ev = st.dataframe(
-        df.drop(columns=["Folder Path", "Delivered"]), hide_index=True, width="stretch",
-        on_select="rerun", selection_mode=["single-row", "single-cell"], key=f"list_table_{st.session_state.get('list_ver', 0)}",
-    )
-    sel = list(ev.selection.rows) if ev and ev.selection else []
-    cells = list(getattr(ev.selection, "cells", []) or []) if ev and ev.selection else []
-    row_idx = sel[0] if sel else (cells[0][0] if cells else None)
-    if row_idx is not None:
-        go_detail(df.iloc[row_idx]["Request No."])
-        st.rerun()
+    request_table(filtered)
     csv = df.to_csv(index=False).encode("utf-8-sig")
     st.download_button("Export to Excel (CSV)", csv, file_name=f"POTEC_doc_requests_{t}.csv", mime="text/csv")
 
@@ -1275,10 +1358,6 @@ NAV_PAGES = ["Dashboard", "Request List"]
 LIST_VIEWS = ["Open", "New", "Overdue", "Due within 7 days", "Completed this month", "Delivered / Closed", "All"] + [f"Status: {v}" for v in STATUS.values()]
 
 
-def _on_nav():
-    st.session_state.page = st.session_state.nav
-
-
 def main():
     inject_css()
     if not me():
@@ -1293,19 +1372,20 @@ def main():
         st.session_state.list_view = st.session_state.pop("_list_view")
     if st.session_state.get("page") not in pages:
         st.session_state.page = "Request Detail" if st.query_params.get("req") else "Dashboard"
-    # sidebar shows only the main menus; New Request / Request Detail highlight "Request List"
-    st.session_state.nav = NAV_PARENT.get(st.session_state.page, st.session_state.page)
 
     with st.sidebar:
-        if logo_b64():
-            st.markdown(f"<div class='logo-card'><img src='data:image/png;base64,{logo_b64()}'><div class='sub'>DOCUMENT REQUEST PLATFORM</div></div>", unsafe_allow_html=True)
-        st.markdown(f"**{me()['name']}** · {'RA' if is_ra() else 'Sales'}")
-        st.radio("Menu", nav_pages, key="nav", label_visibility="collapsed", on_change=_on_nav,
-                 format_func=lambda p: {"Dashboard": "📊  Dashboard", "Request List": "📋  Request List", "Settings": "⚙️  Settings"}[p])
-        st.divider()
-        if USE_SHEETS and gs_form_url():
-            st.link_button("⚡ Quick request (Google Form)", gs_form_url(), width="stretch",
-                           help="앱을 거치지 않고 바로 요청하는 구글 폼입니다. 영업팀 즐겨찾기용 링크.")
+        with st.container(key="logo_home"):
+            if logo_b64():
+                st.markdown(f"<div class='logo-card'><img src='data:image/png;base64,{logo_b64()}'></div>", unsafe_allow_html=True)
+            if st.button("Dashboard", key="logo_btn"):
+                goto("Dashboard"); st.rerun()
+        st.markdown("<div class='platform-name'>DOCUMENT REQUEST PLATFORM</div>", unsafe_allow_html=True)
+        active = NAV_PARENT.get(st.session_state.page, st.session_state.page)
+        with st.container(key="navmenu"):
+            for p in nav_pages:
+                if st.button(p, key=f"{'navon' if p == active else 'nav'}_{p.replace(' ', '_')}", width="stretch"):
+                    goto(p); st.rerun()
+        st.write("")
         if IS_DEMO_DB:
             st.warning("Pilot mode: 앱이 재시작되면 데이터가 초기화될 수 있습니다. 운영 전 README의 DB 연결을 해 주세요.", icon="⚠️")
         if st.button("Sign out", width="stretch"):
@@ -1316,8 +1396,8 @@ def main():
     page = st.session_state.page
     if page != "Request Detail" and "req" in st.query_params:
         del st.query_params["req"]
-    if page != "New Request" and st.button("＋", key="fab_new", help="New Request – 새 서류 요청"):
-        goto("New Request"); st.rerun()
+    if page != "New Request":
+        new_request_button("＋", "fab_new")
     {"Dashboard": page_dashboard, "New Request": page_new, "Request List": page_list,
      "Request Detail": page_detail, "Settings": page_settings}[page]()
 
