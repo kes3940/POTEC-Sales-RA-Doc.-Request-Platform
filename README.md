@@ -12,7 +12,8 @@ Streamlit Community Cloud에 배포하면 **링크 하나로 접속**할 수 있
 | 진행 관리 (RA) | 담당자, 상태, 전달 예정일. 검토중·작성중·외부대기로 바꿀 때 예정일 필수 |
 | 이력·댓글 | 모든 변경이 누가 언제 했는지 남음. 요청별 댓글로 질문/답변 |
 | 서버 폴더 | `\\서버\RA\30_해외등록\BR_Brazil\R27-0001_PRK-8000_270115` 경로 자동 생성 + 복사 버튼 |
-| 대시보드 | 진행 중, 예정일 지남, 7일 내 전달 예정, 이번 달 완료, 새로 접수된 요청, 월별 누적 완료 건(요청 목적별 색상), 상태별·국가별 |
+| 대시보드 | New / Open / Overdue / Completed This Month (누르면 목록 필터), 모델별 등록 국가 세계지도 |
+| Google Form | 앱을 열지 않고 요청 (시트 모드). 요청번호·폴더 경로 자동 생성, RA·요청자 메일 알림 |
 | 목록 | 필터·검색, CSV(엑셀) 내보내기, 요청별 공유 링크 (`?req=R27-0001`) |
 | 설정 (RA) | 사용자, 문서 종류·목적 목록, 서버 경로를 코드 수정 없이 화면에서 변경 |
 | 로고·글꼴 | `assets/potec_logo.png` (회사 로고), 전체 글꼴 Verdana |
@@ -31,7 +32,20 @@ Status: Submitted → Under Review → (Info Needed) → In Progress → (Waitin
 
 이 상태는 **시범 모드**입니다. 비밀번호는 Sales `sales`, RA `ra` 이고, 데이터는 앱이 재시작되면(코드 수정, 장기간 미사용 후 재가동 등) 사라질 수 있습니다.
 
-## 2단계: 비밀번호와 영구 DB 연결 (운영 전 필수)
+## 2단계(권장): Google Form + Google Sheets 연결
+
+영업은 구글 폼으로 바로 요청하고(앱 로딩 대기 없음), 데이터는 구글 시트에 영구 보관됩니다.
+설정 방법: **[google-apps-script/README.md](google-apps-script/README.md)**.
+`GAS_URL`, `GAS_TOKEN` 을 Secrets 에 넣으면 앱이 자동으로 시트 모드로 바뀝니다 (아래 Supabase 연결은 필요 없음).
+
+### 앱 잠들지 않게 하기
+
+Streamlit Community Cloud 는 방문자가 없으면 앱을 재웁니다. `.github/workflows/keep-awake.yml` 이
+평일 08·12·16·20시(KST)에 앱을 자동으로 열어 깨워 둡니다. 앱 주소가 바뀌면 GitHub 저장소
+**Settings → Secrets and variables → Actions → Variables** 에 `APP_URL` 을 추가하세요.
+(GitHub 는 저장소에 60일간 변경이 없으면 예약 작업을 멈춥니다. 그때는 Actions 탭에서 다시 켜면 됩니다.)
+
+## (대안) 비밀번호와 Supabase DB 연결
 
 1. <https://supabase.com> 가입 → **New project** (Region: Northeast Asia (Seoul)), DB 비밀번호 기록
 2. 프로젝트 상단 **Connect** → **Session pooler** 의 URI 복사, `[YOUR-PASSWORD]` 를 DB 비밀번호로 교체

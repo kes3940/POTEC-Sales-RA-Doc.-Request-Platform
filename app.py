@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 import altair as alt
 import pandas as pd
+import requests
 import sqlalchemy as sa
 import streamlit as st
 
@@ -234,7 +235,11 @@ def _secret(key: str, default=None):
 
 
 DB_URL = _secret("DATABASE_URL") or "sqlite:///reg_request.db"
-IS_DEMO_DB = DB_URL.startswith("sqlite")
+# Google Sheets mode: Apps Script web app URL + token (see google-apps-script/README.md)
+GAS_URL = _secret("GAS_URL")
+GAS_TOKEN = _secret("GAS_TOKEN")
+USE_SHEETS = bool(GAS_URL and GAS_TOKEN)
+IS_DEMO_DB = DB_URL.startswith("sqlite") and not USE_SHEETS
 
 meta = sa.MetaData()
 T_USERS = sa.Table(
@@ -339,7 +344,7 @@ def get_engine():
     return eng
 
 
-ENG = get_engine()
+ENG = None if USE_SHEETS else get_engine()
 
 
 def get_settings() -> dict:
@@ -399,7 +404,7 @@ def list_registrations() -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["id"] + REG_COLS)
 
 
-def replace_registrations(df: pd.DataFrame):
+def normalize_registrations(df: pd.DataFrame) -> list:
     recs = []
     for _, r in df.iterrows():
         model = str(r.get("model") or "").strip()
@@ -416,6 +421,11 @@ def replace_registrations(df: pd.DataFrame):
                          status=status if status in REG_STATUSES else "Registered",
                          reg_date=d(r.get("reg_date")), expiry_date=d(r.get("expiry_date")),
                          notes=str(r.get("notes") or "").strip() or None))
+    return recs
+
+
+def replace_registrations(df: pd.DataFrame):
+    recs = normalize_registrations(df)
     with ENG.begin() as c:
         c.execute(T_REG.delete())
         if recs:
@@ -488,6 +498,175 @@ def add_comment(rid: int, body: str, user: str):
     with ENG.begin() as c:
         c.execute(T_EVT.insert().values(request_id=rid, created_at=ts, author=user, kind="comment", body=body))
         c.execute(T_REQ.update().where(T_REQ.c.id == rid).values(updated_at=ts))
+
+
+def _user_vals(row) -> dict:
+    return dict(name=str(row["name"]).strip(), team=row.get("team") or "", email=row.get("email") or "",
+                role=row.get("role") or "sales", active=bool(row.get("active") if pd.notna(row.get("active")) else True))
+
+
+def save_users(edited: pd.DataFrame):
+    with ENG.begin() as c:
+        keep_ids = []
+        for _, row in edited.iterrows():
+            if not str(row.get("name") or "").strip():
+                continue
+            vals = _user_vals(row)
+            if pd.notna(row.get("id")):
+                c.execute(T_USERS.update().where(T_USERS.c.id == int(row["id"])).values(**vals))
+                keep_ids.append(int(row["id"]))
+            else:
+                keep_ids.append(c.execute(T_USERS.insert().values(**vals)).inserted_primary_key[0])
+        c.execute(T_USERS.update().where(T_USERS.c.id.not_in(keep_ids)).values(active=False))
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Google Sheets backend (used when GAS_URL / GAS_TOKEN are set)
+# Same function names as the SQL versions above, so the pages don't change.
+# ═══════════════════════════════════════════════════════════════════════════
+LIST_SEP = " | "
+
+
+class SheetsError(Exception):
+    pass
+
+
+@st.cache_data(ttl=20, show_spinner=False)
+def _gs_all() -> dict:
+    r = requests.get(GAS_URL, params={"token": GAS_TOKEN}, timeout=40)
+    try:
+        data = r.json()
+    except ValueError:
+        raise SheetsError(f"Google Apps Script returned non-JSON (HTTP {r.status_code}). 웹 앱 배포 설정(액세스: 모든 사용자)을 확인하세요.")
+    if not data.get("ok"):
+        raise SheetsError(f"Google Apps Script error: {data.get('error')}")
+    return data
+
+
+def _gs_post(action: str, **payload) -> dict:
+    r = requests.post(GAS_URL, json={"token": GAS_TOKEN, "action": action, **payload}, timeout=60)
+    try:
+        data = r.json()
+    except ValueError:
+        raise SheetsError(f"Google Apps Script returned non-JSON (HTTP {r.status_code}).")
+    _gs_all.clear()
+    if not data.get("ok"):
+        raise SheetsError(f"Google Apps Script error: {data.get('error')}")
+    return data
+
+
+def _d(v):
+    v = str(v or "").strip()
+    if not v:
+        return None
+    try:
+        return date.fromisoformat(v[:10])
+    except ValueError:
+        return None
+
+
+def _dt(v):
+    v = str(v or "").strip()
+    if not v:
+        return None
+    try:
+        return datetime.fromisoformat(v)
+    except ValueError:
+        return None
+
+
+def _split(v) -> list:
+    return [x.strip() for x in str(v or "").split(LIST_SEP.strip()) if x.strip()]
+
+
+def _gs_request(r: dict) -> dict:
+    d = {k: (v if v != "" else None) for k, v in r.items()}
+    d.update(
+        id=r["req_no"], created_at=_dt(r.get("created_at")), updated_at=_dt(r.get("updated_at")),
+        models=_split(r.get("models")), documents=_split(r.get("documents")),
+        planned_date=_d(r.get("planned_date")), delivered_date=_d(r.get("delivered_date")),
+        status=r.get("status") or "submitted", requester=r.get("requester") or "",
+        urgent=r.get("priority") == "High", desired_date=None,
+    )
+    return d
+
+
+def gs_form_url() -> str:
+    try:
+        return _gs_all().get("form_url") or ""
+    except Exception:
+        return ""
+
+
+def _sheets_backend():
+    """Replace the SQL data functions with Google Sheets versions."""
+    g = globals()
+
+    def get_settings() -> dict:
+        s = dict(DEFAULT_SETTINGS)
+        s.update(_gs_all().get("settings") or {})
+        return s
+
+    def save_setting(key, value):
+        _gs_post("save_setting", key=key, value=value)
+
+    def list_users(active_only=True) -> pd.DataFrame:
+        rows = []
+        for i, u in enumerate(_gs_all().get("users") or [], start=1):
+            active = str(u.get("active")).strip().lower() not in ("false", "0", "no", "")
+            if active_only and not active:
+                continue
+            rows.append(dict(id=i, name=u.get("name"), team=u.get("team"), email=u.get("email"), role=u.get("role") or "sales", active=active))
+        df = pd.DataFrame(rows, columns=["id", "name", "team", "email", "role", "active"])
+        return df.sort_values(["role", "name"]).reset_index(drop=True) if not df.empty else df
+
+    def save_users(edited):
+        rows = [_user_vals(r) for _, r in edited.iterrows() if str(r.get("name") or "").strip()]
+        _gs_post("replace", table="Users", rows=rows)
+
+    def list_requests() -> list:
+        reqs = [_gs_request(r) for r in _gs_all().get("requests") or [] if r.get("req_no")]
+        return sorted(reqs, key=lambda r: r["created_at"] or datetime.min, reverse=True)
+
+    def get_request_by_no(req_no):
+        return next((r for r in list_requests() if r["req_no"] == req_no), None)
+
+    def list_events(request_id) -> list:
+        ev = [dict(e, created_at=_dt(e.get("created_at"))) for e in _gs_all().get("history") or [] if e.get("req_no") == request_id]
+        return sorted(ev, key=lambda e: e["created_at"] or datetime.min)
+
+    def list_registrations() -> pd.DataFrame:
+        rows = []
+        for i, r in enumerate(_gs_all().get("registrations") or [], start=1):
+            rows.append(dict(id=i, **{c: r.get(c) or None for c in REG_COLS}))
+        df = pd.DataFrame(rows, columns=["id"] + REG_COLS)
+        for c in ("reg_date", "expiry_date"):
+            df[c] = df[c].map(_d)
+        return df.sort_values(["model", "country_code"]).reset_index(drop=True) if not df.empty else df
+
+    def replace_registrations(df):
+        recs = normalize_registrations(df)
+        rows = [{k: (v.isoformat() if isinstance(v, date) else (v or "")) for k, v in r.items()} for r in recs]
+        _gs_post("replace", table="Registrations", rows=rows)
+        return len(rows)
+
+    def create_request(data, user, settings):
+        return _gs_post("create", data=dict(data), user=user)["req_no"]
+
+    def update_request(rid, patch, notes, user, old_status):
+        p = {k: (v.isoformat() if isinstance(v, (date, datetime)) else v) for k, v in patch.items()}
+        _gs_post("update", req_no=rid, patch=p, notes=[list(n) for n in notes], user=user)
+
+    def add_comment(rid, body, user):
+        _gs_post("comment", req_no=rid, body=body, user=user)
+
+    for f in (get_settings, save_setting, list_users, save_users, list_requests, get_request_by_no, list_events,
+              list_registrations, replace_registrations, create_request, update_request, add_comment):
+        g[f.__name__] = f
+
+
+if USE_SHEETS:
+    _sheets_backend()
 
 
 def is_overdue(r: dict) -> bool:
@@ -662,6 +841,8 @@ def page_dashboard():
 # ═══════════════════════════════════════════════════════════════════════════
 def page_new():
     hero("Document Request Form", "해외 등록에 필요한 서류를 RA에 요청합니다. * 표시는 필수 항목입니다.")
+    if USE_SHEETS and gs_form_url():
+        st.info(f"다음부터는 앱을 열지 않고 [Google Form]({gs_form_url()})으로 바로 요청할 수 있습니다. 같은 목록에 저장됩니다.", icon="⚡")
     s = get_settings()
     fav = [c for c in s["favorite_countries"] if c in COUNTRIES]
     rest = sorted([c for c in COUNTRIES if c not in fav], key=lambda c: COUNTRIES[c])
@@ -996,19 +1177,7 @@ def page_settings():
             },
         )
         if st.button("Save users", type="primary"):
-            with ENG.begin() as c:
-                keep_ids = []
-                for _, row in edited.iterrows():
-                    if not str(row.get("name") or "").strip():
-                        continue
-                    vals = dict(name=str(row["name"]).strip(), team=row.get("team") or "", email=row.get("email") or "",
-                                role=row.get("role") or "sales", active=bool(row.get("active") if pd.notna(row.get("active")) else True))
-                    if pd.notna(row.get("id")):
-                        c.execute(T_USERS.update().where(T_USERS.c.id == int(row["id"])).values(**vals))
-                        keep_ids.append(int(row["id"]))
-                    else:
-                        keep_ids.append(c.execute(T_USERS.insert().values(**vals)).inserted_primary_key[0])
-                c.execute(T_USERS.update().where(T_USERS.c.id.not_in(keep_ids)).values(active=False))
+            save_users(edited)
             st.success("Saved. (삭제한 행은 Inactive 로 바뀝니다)")
             st.rerun()
 
@@ -1072,6 +1241,16 @@ def page_settings():
                 save_setting("folder_root", root.strip())
                 save_setting("sub_folders", [v.strip() for v in subs.split(",") if v.strip()])
                 st.success("Saved. 새로 등록되는 요청부터 적용됩니다.")
+        if USE_SHEETS:
+            st.markdown("**Google Form e-mail notification**")
+            with st.form("notify"):
+                emails = st.text_input("RA e-mails for new-request alerts (comma separated)", ", ".join(s.get("ra_emails") or []),
+                                       help="구글 폼이나 앱으로 새 요청이 들어오면 이 주소로 메일이 갑니다.")
+                app_url = st.text_input("App URL (link in e-mails)", s.get("app_url") or "", placeholder="https://....streamlit.app")
+                if st.form_submit_button("Save", type="primary"):
+                    save_setting("ra_emails", [v.strip() for v in emails.split(",") if v.strip()])
+                    save_setting("app_url", app_url.strip())
+                    st.success("Saved.")
         st.markdown("**Folder naming rule**")
         st.code(
             "\\\\<server>\\RA\\30_해외등록\\\n"
@@ -1121,6 +1300,9 @@ def main():
         st.radio("Menu", nav_pages, key="nav", label_visibility="collapsed", on_change=_on_nav,
                  format_func=lambda p: {"Dashboard": "📊  Dashboard", "Request List": "📋  Request List", "Settings": "⚙️  Settings"}[p])
         st.divider()
+        if USE_SHEETS and gs_form_url():
+            st.link_button("⚡ Quick request (Google Form)", gs_form_url(), width="stretch",
+                           help="앱을 거치지 않고 바로 요청하는 구글 폼입니다. 영업팀 즐겨찾기용 링크.")
         if IS_DEMO_DB:
             st.warning("Pilot mode: 앱이 재시작되면 데이터가 초기화될 수 있습니다. 운영 전 README의 DB 연결을 해 주세요.", icon="⚠️")
         if st.button("Sign out", width="stretch"):
@@ -1137,4 +1319,10 @@ def main():
      "Request Detail": page_detail, "Settings": page_settings}[page]()
 
 
-main()
+try:
+    main()
+except SheetsError as e:
+    st.error(f"구글 시트 연결 오류: {e}")
+    st.caption("잠시 후 새로고침해 보세요. 계속되면 Streamlit Secrets 의 GAS_URL / GAS_TOKEN 과 Apps Script 배포 상태를 확인하세요.")
+except requests.RequestException as e:
+    st.error(f"구글 시트에 연결하지 못했습니다: {e}")
