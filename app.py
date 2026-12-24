@@ -165,9 +165,11 @@ def inject_css():
                box-shadow: 0 4px 14px rgba(0,0,0,0.18); text-align: center; }}
   .logo-card img {{ display: block; width: 150px; max-width: 100%; height: auto; margin: 0 auto; }}
   .logo-card .sub {{ color: {BLUE} !important; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; margin-top: 6px; white-space: nowrap; }}
+  [data-testid="stMainBlockContainer"], .block-container {{ padding-top: 3.4rem !important; padding-bottom: 3rem !important; }}
+  header[data-testid="stHeader"] {{ background: transparent; }}
   .hero {{ background: linear-gradient(100deg, {NAVY} 0%, {BLUE} 40%, {MID} 75%, {SKY} 100%);
-           border-radius: 16px; padding: 22px 28px; margin-bottom: 18px; color: #FFFFFF; }}
-  .hero h1 {{ color: #FFFFFF; font-size: 28px; margin: 0; padding: 0; }}
+           border-radius: 16px; padding: 16px 26px; margin-bottom: 12px; color: #FFFFFF; }}
+  .hero h1 {{ color: #FFFFFF; font-size: 25px; margin: 0; padding: 0; }}
   .hero p {{ color: rgba(255,255,255,0.88); margin: 4px 0 0; font-size: 14px; }}
   .kpi {{ background: linear-gradient(160deg, #FFFFFF 0%, {ICE} 100%); border: 1px solid #D6E3F7;
           border-left: 6px solid {BLUE}; border-radius: 14px; padding: 14px 18px; }}
@@ -866,7 +868,7 @@ def registration_map(height: int | None = None):
             .replace("__SAMPLE__", "true" if sample else "false"))
     if height is None:  # fit the country ranking list without empty space
         n = len({x["num"] for x in rows if x["status"] != "Withdrawn"})
-        height = 690 + 28 * max(n, 4)
+        height = 640 + 30 * min(max(n, 3), 8)
     if hasattr(st, "iframe"):
         st.iframe(html, height=height)
     else:  # older Streamlit
@@ -1034,7 +1036,7 @@ def request_table(rows: list):
 
 
 def page_list():
-    hero("Request List", "행의 아무 곳이나 클릭하면 상세 화면으로 이동합니다.")
+    hero("Request List", "Click anywhere on a row to open the request details.")
     rows = list_requests()
     t = today_kst()
     h1, h2 = st.columns([6, 1.6])
@@ -1259,7 +1261,7 @@ def sales_panel(r: dict):
 # Settings (RA only)
 # ═══════════════════════════════════════════════════════════════════════════
 def page_settings():
-    hero("Settings", "RA 전용: 사용자, 선택 목록, 서버 폴더 경로를 관리합니다.")
+    hero("Settings", "RA only: manage users, selection lists, registrations and the server folder path.")
     s = get_settings()
     t1, t4, t2, t3 = st.tabs(["Users", "Registrations", "Lists", "Server Folder"])
 
@@ -1373,6 +1375,14 @@ NAV_PAGES = ["Dashboard", "Request List"]
 LIST_VIEWS = ["Open", "New", "Overdue", "Due within 7 days", "Completed this month", "Delivered / Closed", "All"] + [f"Status: {v}" for v in STATUS.values()]
 
 
+@st.dialog("RA only")
+def ra_only_dialog():
+    st.markdown("🔒 **Settings is available to RA only.**")
+    st.caption("설정 화면은 RA 계정에서만 열 수 있습니다. 변경이 필요하면 RA에 요청해 주세요.")
+    if st.button("OK", type="primary"):
+        st.rerun()
+
+
 def main():
     inject_css()
     if not me():
@@ -1380,7 +1390,7 @@ def main():
         return
 
     pages = PAGES + (["Settings"] if is_ra() else [])
-    nav_pages = NAV_PAGES + (["Settings"] if is_ra() else [])
+    nav_pages = NAV_PAGES + ["Settings"]
     if "_goto" in st.session_state:
         st.session_state.page = st.session_state.pop("_goto")
     if "_list_view" in st.session_state:
@@ -1399,7 +1409,10 @@ def main():
         with st.container(key="navmenu"):
             for p in nav_pages:
                 if st.button(p, key=f"{'navon' if p == active else 'nav'}_{p.replace(' ', '_')}", width="stretch"):
-                    goto(p); st.rerun()
+                    if p == "Settings" and not is_ra():
+                        ra_only_dialog()
+                    else:
+                        goto(p); st.rerun()
         st.write("")
         if IS_DEMO_DB:
             st.warning("Pilot mode: 앱이 재시작되면 데이터가 초기화될 수 있습니다. 운영 전 README의 DB 연결을 해 주세요.", icon="⚠️")

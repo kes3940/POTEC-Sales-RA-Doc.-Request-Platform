@@ -9,7 +9,7 @@
 }
 *{box-sizing:border-box}
 body{margin:0;font-family:var(--font);font-size:13px;color:var(--fg);background:transparent}
-.wrap{display:flex;flex-direction:column;gap:14px}
+.wrap{display:flex;flex-direction:column;gap:12px}
 .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .title{font-size:17px;font-weight:700;color:var(--navy)}
 .sub{color:var(--muted);font-size:12px;margin-top:2px}
@@ -31,12 +31,15 @@ svg{display:block;width:100%;height:auto}
 .pin{cursor:pointer}
 .pin text{font:700 10px var(--font);fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
 .hq text{font:700 9px var(--font);fill:#fff;text-anchor:middle;dominant-baseline:central}
-.keys{position:absolute;left:12px;bottom:10px;display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;color:var(--muted);background:rgba(255,255,255,.88);padding:6px 10px;border-radius:8px}
+.keys{position:absolute;left:10px;bottom:8px;display:flex;flex-wrap:wrap;gap:10px;font-size:10.5px;color:var(--muted);background:rgba(255,255,255,.88);padding:6px 10px;border-radius:8px}
 .keys span{display:inline-flex;align-items:center;gap:6px}
 .sw{width:12px;height:12px;border-radius:3px;display:inline-block}
 .tip{position:absolute;pointer-events:none;background:#fff;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12px;box-shadow:0 6px 18px rgba(11,42,122,.15);white-space:nowrap}
-.grid{display:grid;grid-template-columns:minmax(0,330px) minmax(0,1fr);gap:14px}
-@media (max-width:820px){.grid{grid-template-columns:1fr}.keys{position:static;margin:0 10px 10px}}
+.mapgrid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(260px,1fr);gap:14px}
+.side{position:relative;min-height:220px}
+.side .panel{position:absolute;inset:0;display:flex;flex-direction:column}
+.side .rank{flex:1;min-height:0;max-height:none}
+@media (max-width:820px){.mapgrid{grid-template-columns:1fr}.side{min-height:300px}.keys{position:static;margin:0 10px 10px}}
 .panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-width:0}
 .panel h2{margin:0 0 10px;font-size:14px;font-weight:700;color:var(--navy);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 .panel h2 small{font-weight:400;color:var(--muted);font-size:11.5px}
@@ -61,20 +64,22 @@ td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
   <div class="top">
     <div>
       <div class="title">Global Registration</div>
-      <div class="sub">모델을 선택하면 등록 국가가 지도에 표시됩니다. 국가나 핀을 클릭하면 상세가 나옵니다.</div>
+      <div class="sub">Select a model to see its registered countries. Click a country or pin for details.</div>
     </div>
   </div>
   <div id="sampleNote" class="sample" hidden>SAMPLE DATA – 실제 등록 현황이 아닙니다. Settings → Registrations 에서 실제 데이터로 바꿔 주세요.</div>
   <nav class="switch" id="switch"></nav>
-  <div class="mapcard" id="mapcard">
-    <svg id="map" viewBox="0 0 960 470" role="img" aria-label="Registered countries by model"></svg>
-    <div class="keys" id="keys"></div>
-    <div class="tip" id="tip" hidden></div>
+  <div class="mapgrid">
+    <div class="mapcard" id="mapcard">
+      <svg id="map" viewBox="0 0 960 470" role="img" aria-label="Registered countries by model"></svg>
+      <div class="keys" id="keys"></div>
+      <div class="tip" id="tip" hidden></div>
+    </div>
+    <div class="side">
+      <section class="panel"><h2 id="rankTitle">Registrations by Country</h2><ul class="rank" id="rank"></ul></section>
+    </div>
   </div>
-  <div class="grid">
-    <section class="panel"><h2 id="rankTitle">Registrations by Country</h2><ul class="rank" id="rank"></ul></section>
-    <section class="panel"><h2 id="detailTitle">Details</h2><div id="detail"></div></section>
-  </div>
+  <section class="panel"><h2 id="detailTitle">Details</h2><div id="detail"></div></section>
 </div>
 <script>__D3_ARRAY__</script>
 <script>__D3_GEO__</script>
