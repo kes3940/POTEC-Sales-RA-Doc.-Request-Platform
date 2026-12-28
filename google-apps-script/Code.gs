@@ -366,7 +366,8 @@ function addHistory_(reqNo, user, kind, body) {
 
 function notify_(row) {
   var s = readSettings_();
-  var link = s.app_url ? String(s.app_url).replace(/\/$/, '') + '/?req=' + row.req_no : '';
+  var base = s.app_url ? String(s.app_url).replace(/\/$/, '') : '';
+  var link = !base ? '' : (base.indexOf('streamlit.app') >= 0 ? base + '/?req=' + row.req_no : base + '/#/req/' + row.req_no);
   var country = (COUNTRIES[row.country_code] || row.country_code) + ' (' + row.country_code + ')';
   var lines = [
     'Request No.: ' + row.req_no,

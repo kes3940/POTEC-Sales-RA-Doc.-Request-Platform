@@ -213,7 +213,7 @@ function renderRank(nums) {
 
 function renderDetail() {
   const t = document.getElementById('detailTitle'), box = document.getElementById('detail');
-  if (!sel) { t.innerHTML = 'Details'; box.innerHTML = '<p class="empty">지도의 국가·핀 또는 왼쪽 목록에서 국가를 선택하세요.</p>'; return; }
+  if (!sel) { t.innerHTML = 'Details'; box.innerHTML = '<p class="empty">Select a country on the map or in the list.</p>'; return; }
   const rs = rowsFor(sel);
   t.innerHTML = `${esc(byNum[sel].name)} <small>${rs.filter(r=>r.status==='Registered').length} registered</small>`;
   if (!rs.length) { box.innerHTML = '<p class="empty">No registrations for this model.</p>'; return; }
