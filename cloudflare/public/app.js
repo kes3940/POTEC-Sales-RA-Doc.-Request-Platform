@@ -5,23 +5,21 @@
 'use strict';
 
 // ═════════════════════════════ constants
-const STATUS = {
-  submitted: 'Submitted', reviewing: 'Under Review', info_needed: 'Info Needed', in_progress: 'In Progress',
-  waiting_external: 'Waiting (External)', delivered: 'Delivered', closed: 'Closed', on_hold: 'On Hold', cancelled: 'Cancelled',
-};
+const STATUS = { submitted: 'Requested', in_progress: 'In Progress', closed: 'Closed', on_hold: 'On Hold', cancelled: 'Cancelled' };
+// statuses used before 2026-12-28 are shown as the nearest simple status
+const LEGACY_STATUS = { reviewing: 'in_progress', info_needed: 'in_progress', waiting_external: 'in_progress', delivered: 'closed' };
 const STATUS_COLOR = {
-  submitted: ['#EEF0F4', '#424A5C'], reviewing: ['#E3ECFB', '#143296'], info_needed: ['#FFF4D6', '#8A5A00'],
-  in_progress: ['#DCEBFA', '#1B5FB5'], waiting_external: ['#EFE8FB', '#5B3FB0'], delivered: ['#E3F5EA', '#1E7B4A'],
-  closed: ['#E9ECEF', '#555E68'], on_hold: ['#FDECEA', '#B42318'], cancelled: ['#FDECEA', '#B42318'],
+  submitted: ['#EEF0F4', '#424A5C'], in_progress: ['#DCEBFA', '#1B5FB5'], closed: ['#E3F5EA', '#1E7B4A'],
+  on_hold: ['#FFF1DC', '#B7701B'], cancelled: ['#FDECEA', '#B42318'],
 };
-const OPEN_STATUSES = ['submitted', 'reviewing', 'info_needed', 'in_progress', 'waiting_external', 'on_hold'];
-const NEEDS_PLANNED = ['reviewing', 'in_progress', 'waiting_external'];
+const OPEN_STATUSES = ['submitted', 'in_progress', 'on_hold'];
+const NEEDS_PLANNED = ['in_progress'];
 const PRIORITIES = ['High', 'Medium', 'Low'];
 const PRIORITY_COLOR = { High: ['#FDE7E1', '#C0352B'], Medium: ['#FFF1DC', '#B7701B'], Low: ['#E3F5EA', '#1E7F4A'] };
 const REG_STATUSES = ['Registered', 'In Progress', 'Expired', 'Withdrawn'];
 const REG_COLS = ['model', 'country_code', 'authority', 'reg_no', 'status', 'reg_date', 'expiry_date', 'notes'];
 const PALETTE = ['#143296', '#4FA3E0', '#2BAE66', '#7B61C9', '#8CCBF2', '#D94F8A', '#3BB5B0', '#5C6B7A', '#2F6FD0'];
-const LIST_VIEWS = ['Open', 'New', 'Overdue', 'Due within 7 days', 'Completed this month', 'Delivered / Closed', 'All',
+const LIST_VIEWS = ['Open', 'New', 'Overdue', 'Due within 7 days', 'Closed this month', 'Closed', 'All',
   ...Object.values(STATUS).map(v => 'Status: ' + v)];
 const PAGE_SIZE = 50;
 const SAMPLE_REGS = [
@@ -104,10 +102,16 @@ async function act(body, okMsg) {
 // ═════════════════════════════ data shaping
 function requests() {
   return (S.data ? S.data.requests : []).filter(r => r.req_no).map(r => ({
-    ...r, models: split(r.models), documents: split(r.documents), status: r.status || 'submitted',
+    ...r, models: split(r.models), documents: split(r.documents), status: LEGACY_STATUS[r.status] || r.status || 'submitted',
   })).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
 }
 const getReq = no => requests().find(r => r.req_no === no);
+/** Date the request was set to Closed (from history; falls back to last update). */
+function closedDate(r) {
+  if (r.status !== 'closed') return '';
+  const ev = eventsOf(r.req_no).filter(e => e.kind === 'status' && /→ (Closed|Delivered)/.test(e.body)).pop();
+  return String(ev ? ev.created_at : (r.delivered_date || r.updated_at || r.created_at || '')).slice(0, 10);
+}
 const eventsOf = no => (S.data ? S.data.history : []).filter(e => e.req_no === no).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
 
 // ═════════════════════════════ router
@@ -189,7 +193,7 @@ function pageDashboard() {
     New: rows.filter(r => r.status === 'submitted').length,
     Open: rows.filter(r => OPEN_STATUSES.includes(r.status)).length,
     Overdue: rows.filter(isOverdue).length,
-    Done: rows.filter(r => r.delivered_date && r.delivered_date >= m1).length,
+    Done: rows.filter(r => r.status === 'closed' && closedDate(r) >= m1).length,
   };
   const kpi = (num, label, cls, view) => `<a class="kpi ${cls}" href="#/list?view=${encodeURIComponent(view)}"><span class="go">View →</span><div class="num">${num}</div><div class="lbl">${label}</div></a>`;
   const regs = S.data.registrations || [];
@@ -197,7 +201,7 @@ function pageDashboard() {
     `<div class="row"><span class="muted">숫자 카드를 누르면 해당 요청만 목록에서 볼 수 있습니다.</span><span class="spacer"></span>
       <a class="btn" href="#/list?view=All">📋 All Requests</a>${newReqBtn()}</div>
     <div class="kpis">${kpi(n.New, 'New Requests', 'soon', 'New')}${kpi(n.Open, 'Open Requests', '', 'Open')}
-      ${kpi(n.Overdue, 'Overdue Requests', n.Overdue ? 'alert' : '', 'Overdue')}${kpi(n.Done, 'Completed This Month', 'ok', 'Completed this month')}</div>
+      ${kpi(n.Overdue, 'Overdue Requests', n.Overdue ? 'alert' : '', 'Overdue')}${kpi(n.Done, 'Closed This Month', 'ok', 'Closed this month')}</div>
     <div class="card">${regs.filter(r => r.model).length ? '<iframe class="map" id="mapFrame" title="Global Registration"></iframe>' :
       `<div class="card-title">Global Registration</div><div class="alert info">아직 등록 현황 데이터가 없습니다. RA가 Settings → Registrations 에서 모델별 등록 국가를 입력하거나 CSV로 올리면 여기에 세계지도로 표시됩니다.</div>
        ${isRA() ? '<button class="btn" id="loadSample">Load sample data (demo)</button>' : ''}`}</div>`;
@@ -231,8 +235,8 @@ function filterRequests(q) {
     if (view === 'New' && r.status !== 'submitted') return false;
     if (view === 'Overdue' && !isOverdue(r)) return false;
     if (view === 'Due within 7 days' && !(OPEN_STATUSES.includes(r.status) && r.planned_date && r.planned_date >= t && r.planned_date <= in7)) return false;
-    if (view === 'Completed this month' && !(r.delivered_date && r.delivered_date >= m1)) return false;
-    if (view === 'Delivered / Closed' && !['delivered', 'closed'].includes(r.status)) return false;
+    if (view === 'Closed this month' && !(r.status === 'closed' && closedDate(r) >= m1)) return false;
+    if (view === 'Closed' && r.status !== 'closed') return false;
     if (view.startsWith('Status: ') && STATUS[r.status] !== view.slice(8)) return false;
     if (country && r.country_code !== country) return false;
     if (prio && priorityOf(r) !== prio) return false;
@@ -278,7 +282,7 @@ function exportCSV(rows) {
   const cols = [['Request No.', r => r.req_no], ['Requested', r => String(r.created_at).slice(0, 10)], ['Country', r => countryLabel(r.country_code)],
     ['Dealer', r => r.dealer], ['Model(s)', r => r.models.join(', ')], ['Documents', r => r.documents.join(', ')], ['Format', r => r.doc_format],
     ['Priority', priorityOf], ['Requester', r => r.requester], ['RA Owner', r => r.assignee], ['Planned Delivery', r => r.planned_date],
-    ['Status', r => STATUS[r.status]], ['Overdue', r => isOverdue(r) ? 'Y' : ''], ['Delivered', r => r.delivered_date], ['Folder Path', r => r.folder_path]];
+    ['Status', r => STATUS[r.status]], ['Overdue', r => isOverdue(r) ? 'Y' : ''], ['Closed On', r => r.status === 'closed' ? closedDate(r) : ''], ['Folder Path', r => r.folder_path]];
   downloadCSV([cols.map(c => c[0]), ...rows.map(r => cols.map(c => c[1](r) ?? ''))], `POTEC_doc_requests_${todayKST()}.csv`);
 }
 function downloadCSV(table, name) {
@@ -312,14 +316,13 @@ function pageDetail(no) {
       <div class="card"><div class="card-title">History &amp; Comments</div><div class="hist">${evs.map(e => e.kind === 'comment'
         ? `<div class="cm"><div class="who">💬 ${esc(String(e.created_at).slice(0, 16))} · ${esc(e.author)}</div>${esc(e.body)}</div>`
         : `<div class="ev">• ${esc(String(e.created_at).slice(0, 16))} · ${esc(e.author)} — ${esc(e.body)}</div>`).join('') || '<div class="muted">No history yet.</div>'}</div>
-        <textarea class="input" id="cBody" placeholder="Questions, answers to info requests, progress notes"></textarea>
-        <div class="row" style="margin-top:8px"><button class="btn primary" id="cPost">Post comment</button>
-          ${mine && r.status === 'info_needed' ? '<button class="btn" id="cAnswer">Post + mark info provided</button>' : ''}</div></div>
+        <textarea class="input" id="cBody" placeholder="Questions, answers, progress notes"></textarea>
+        <div class="row" style="margin-top:8px"><button class="btn primary" id="cPost">Post comment</button></div></div>
     </div><div>
       <div class="card"><div class="card-title">Progress</div>
         <p><b>Status</b>&nbsp;&nbsp;${badge(r.status)}</p><p><b>RA owner</b>: ${esc(r.assignee || 'Unassigned')}</p>
         <p><b>Planned delivery</b>: ${r.planned_date ? (isOverdue(r) ? `<span class="red">${esc(r.planned_date)} (overdue)</span>` : esc(r.planned_date)) : 'TBD'}</p>
-        <p><b>Delivered</b>: ${esc(r.delivered_date || '-')}</p></div>
+        <p><b>Closed on</b>: ${esc(closedDate(r) || '-')}</p></div>
       <div class="card"><div class="card-title">Server Folder</div>
         <div class="muted" style="margin-bottom:6px">복사 버튼을 누른 뒤 파일 탐색기 주소창에 붙여넣으세요 (Ctrl+V).</div>
         <div class="code"><span>${esc(r.folder_path || '-')}</span><button class="btn small" data-copy="${esc(r.folder_path || '')}">Copy</button></div>
@@ -338,15 +341,14 @@ function raPanel(r) {
     <div class="field"><label class="f">Status</label><select class="input" id="raStatus">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
     <div class="field"><label class="f">RA owner</label><select class="input" id="raOwner"><option value="">Unassigned</option>${ras.map(n => `<option ${n === r.assignee ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
     <div class="field"><label class="f">Planned delivery date</label><input class="input" type="date" id="raPlanned" value="${esc(r.planned_date || '')}">
-      <div class="muted" style="margin-top:4px">Under Review / In Progress / Waiting 상태로 바꿀 때는 필수입니다.</div></div>
+      <div class="muted" style="margin-top:4px">In Progress 로 바꿀 때는 필수입니다.</div></div>
     <div class="field"><label class="f">Folder path (edit if needed)</label><input class="input" id="raFolder" value="${esc(r.folder_path || '')}"></div>
     <div id="raErr"></div><button class="btn primary wide" id="raSave">Save</button></div>`;
 }
 function salesPanel(r) {
-  const canClose = r.status === 'delivered', canCancel = OPEN_STATUSES.includes(r.status);
-  if (!canClose && !canCancel) return '';
+  const canCancel = OPEN_STATUSES.includes(r.status);
+  if (!canCancel) return '';
   return `<div class="card"><div class="card-title">Requester Actions</div>
-    ${canClose ? '<button class="btn primary wide" id="sClose" style="margin-bottom:12px">Confirm receipt (close)</button>' : ''}
     ${canCancel ? '<div class="field"><label class="f">Reason for cancellation</label><input class="input" id="sReason"></div><button class="btn wide danger" id="sCancel">Cancel request</button>' : ''}</div>`;
 }
 
@@ -475,11 +477,9 @@ function bind(page, parts, q) {
       const body = document.getElementById('cBody').value.trim();
       if (!body) return toast('Please write a comment.', true);
       if (!(await act({ action: 'comment', req_no: r.req_no, body }))) return;
-      if (answer) await act({ action: 'update', req_no: r.req_no, patch: { status: 'reviewing' }, notes: [['status', `Status: ${STATUS.info_needed} → ${STATUS.reviewing} (info provided)`]] });
       render();
     };
     document.getElementById('cPost').onclick = () => post(false);
-    const ans = document.getElementById('cAnswer'); if (ans) ans.onclick = () => post(true);
 
     const assign = document.getElementById('raAssign');
     if (assign) assign.onclick = async () => {
@@ -494,16 +494,15 @@ function bind(page, parts, q) {
         document.getElementById('raErr').innerHTML = `<div class="alert err">Please set a planned delivery date for '${STATUS[status]}' so Sales can see the schedule.</div>`; return;
       }
       const patch = {}, notes = [];
-      if (status !== r.status) { patch.status = status; notes.push(['status', `Status: ${STATUS[r.status]} → ${STATUS[status]}`]); }
+      if (status !== r.status) {
+        patch.status = status; notes.push(['status', `Status: ${STATUS[r.status]} → ${STATUS[status]}`]);
+        if (status === 'closed') patch.delivered_date = todayKST();
+      }
       if ((owner || '') !== (r.assignee || '')) { patch.assignee = owner; notes.push(['field', `RA owner: ${r.assignee || 'Unassigned'} → ${owner || 'Unassigned'}`]); }
       if ((planned || '') !== (r.planned_date || '')) { patch.planned_date = planned; notes.push(['field', `Planned delivery: ${r.planned_date || 'TBD'} → ${planned || 'TBD'}`]); }
       if (folder && folder !== r.folder_path) { patch.folder_path = folder; notes.push(['field', 'Folder path changed']); }
       if (!notes.length) return toast('Nothing changed.');
       if (await act({ action: 'update', req_no: r.req_no, patch, notes }, 'Saved.')) render();
-    };
-    const sc = document.getElementById('sClose');
-    if (sc) sc.onclick = async () => {
-      if (await act({ action: 'update', req_no: r.req_no, patch: { status: 'closed' }, notes: [['status', `Status: ${STATUS[r.status]} → ${STATUS.closed} (receipt confirmed)`]] }, 'Closed. Thank you.')) render();
     };
     const sx = document.getElementById('sCancel');
     if (sx) sx.onclick = () => {

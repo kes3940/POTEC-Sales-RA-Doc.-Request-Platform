@@ -350,7 +350,7 @@ function updateRequest_(reqNo, patch, notes, user) {
     head.forEach(function (h, j) { old[h] = rowVals[j]; });
     var p = {};
     Object.keys(patch).forEach(function (k) { if (head.indexOf(k) >= 0 && k !== 'req_no') p[k] = patch[k] == null ? '' : String(patch[k]); });
-    if (p.status === 'delivered' && old.status !== 'delivered' && !p.delivered_date) p.delivered_date = now_().slice(0, 10);
+    if (p.status === 'closed' && old.status !== 'closed' && !p.delivered_date) p.delivered_date = now_().slice(0, 10);
     p.updated_at = now_();
     Object.keys(p).forEach(function (k) { rowVals[head.indexOf(k)] = p[k]; });
     sh.getRange(idx + 1, 1, 1, head.length).setValues([rowVals]);

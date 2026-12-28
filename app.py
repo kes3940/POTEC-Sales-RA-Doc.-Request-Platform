@@ -43,33 +43,29 @@ PALETTE = ["#143296", "#4FA3E0", "#F2A541", "#2BAE66", "#7B61C9", "#E4572E", "#8
 # Constants
 # ═══════════════════════════════════════════════════════════════════════════
 STATUS = {
-    "submitted": "Submitted",
-    "reviewing": "Under Review",
-    "info_needed": "Info Needed",
+    "submitted": "Requested",
     "in_progress": "In Progress",
-    "waiting_external": "Waiting (External)",
-    "delivered": "Delivered",
     "closed": "Closed",
     "on_hold": "On Hold",
     "cancelled": "Cancelled",
 }
+# statuses used before 2026-12-28 are shown as the nearest simple status
+LEGACY_STATUS = {"reviewing": "in_progress", "info_needed": "in_progress", "waiting_external": "in_progress", "delivered": "closed"}
 STATUS_COLOR = {
     "submitted": ("#EEF0F4", "#424A5C"),
-    "reviewing": ("#E3ECFB", "#143296"),
-    "info_needed": ("#FFF4D6", "#8A5A00"),
     "in_progress": ("#DCEBFA", "#1B5FB5"),
-    "waiting_external": ("#EFE8FB", "#5B3FB0"),
-    "delivered": ("#E3F5EA", "#1E7B4A"),
-    "closed": ("#E9ECEF", "#555E68"),
-    "on_hold": ("#FDECEA", "#B42318"),
+    "closed": ("#E3F5EA", "#1E7B4A"),
+    "on_hold": ("#FFF1DC", "#B7701B"),
     "cancelled": ("#FDECEA", "#B42318"),
 }
-STATUS_ICON = {
-    "submitted": "⚪", "reviewing": "🔵", "info_needed": "🟡", "in_progress": "🔵",
-    "waiting_external": "🟣", "delivered": "🟢", "closed": "⚫", "on_hold": "🔴", "cancelled": "🔴",
-}
-OPEN_STATUSES = ["submitted", "reviewing", "info_needed", "in_progress", "waiting_external", "on_hold"]
-NEEDS_PLANNED = ["reviewing", "in_progress", "waiting_external"]
+STATUS_ICON = {"submitted": "⚪", "in_progress": "🔵", "closed": "🟢", "on_hold": "🟠", "cancelled": "🔴"}
+OPEN_STATUSES = ["submitted", "in_progress", "on_hold"]
+NEEDS_PLANNED = ["in_progress"]
+
+
+def norm_status(s) -> str:
+    s = s or "submitted"
+    return LEGACY_STATUS.get(s, s)
 PRIORITIES = ["High", "Medium", "Low"]
 PRIORITY_BADGE = {"High": "🔴 High", "Medium": "🟠 Medium", "Low": "🟢 Low"}
 FORMATS = ["Hard Copy", "Soft Copy"]
@@ -434,6 +430,7 @@ def _row_to_dict(r) -> dict:
     d = dict(r)
     d["models"] = json.loads(d.get("models") or "[]")
     d["documents"] = json.loads(d.get("documents") or "[]")
+    d["status"] = norm_status(d.get("status"))
     return d
 
 
@@ -545,7 +542,7 @@ def create_request(data: dict, user: str, settings: dict) -> str:
 
 def update_request(rid: int, patch: dict, notes: list, user: str, old_status: str):
     ts = now_kst()
-    if patch.get("status") == "delivered" and old_status != "delivered" and not patch.get("delivered_date"):
+    if patch.get("status") == "closed" and old_status != "closed" and not patch.get("delivered_date"):
         patch["delivered_date"] = ts.date()
     patch["updated_at"] = ts
     with ENG.begin() as c:
@@ -646,7 +643,7 @@ def _gs_request(r: dict) -> dict:
         id=r["req_no"], created_at=_dt(r.get("created_at")), updated_at=_dt(r.get("updated_at")),
         models=_split(r.get("models")), documents=_split(r.get("documents")),
         planned_date=_d(r.get("planned_date")), delivered_date=_d(r.get("delivered_date")),
-        status=r.get("status") or "submitted", requester=r.get("requester") or "",
+        status=norm_status(r.get("status")), requester=r.get("requester") or "",
         urgent=r.get("priority") == "High", desired_date=None,
     )
     return d
@@ -728,6 +725,15 @@ def _sheets_backend():
 
 if USE_SHEETS:
     _sheets_backend()
+
+
+def closed_date(r: dict):
+    """Date the request was set to Closed (from history; falls back to last update)."""
+    if r["status"] != "closed":
+        return None
+    evs = [e for e in list_events(r["id"]) if e["kind"] == "status" and ("→ Closed" in (e["body"] or "") or "→ Delivered" in (e["body"] or ""))]
+    when = evs[-1]["created_at"] if evs else (r.get("updated_at") or r.get("created_at"))
+    return when.date() if isinstance(when, datetime) else when
 
 
 def is_overdue(r: dict) -> bool:
@@ -883,7 +889,7 @@ def page_dashboard():
     new = [r for r in rows if r["status"] == "submitted"]
     open_ = [r for r in rows if r["status"] in OPEN_STATUSES]
     overdue = [r for r in rows if is_overdue(r)]
-    done_month = [r for r in rows if r.get("delivered_date") and r["delivered_date"] >= t.replace(day=1)]
+    done_month = [r for r in rows if r["status"] == "closed" and (closed_date(r) or date.min) >= t.replace(day=1)]
 
     sp, b1, b2 = st.columns([6, 1.6, 1.4])
     sp.markdown("<div class='muted' style='padding-top:8px'>숫자 카드를 누르면 해당 요청만 목록에서 볼 수 있습니다.</div>", unsafe_allow_html=True)
@@ -895,7 +901,7 @@ def page_dashboard():
     cards = [("new", len(new), "New Requests", "soon", "New"),
              ("open", len(open_), "Open Requests", "", "Open"),
              ("overdue", len(overdue), "Overdue Requests", "alert" if overdue else "", "Overdue"),
-             ("done", len(done_month), "Completed This Month", "ok", "Completed this month")]
+             ("done", len(done_month), "Closed This Month", "ok", "Closed this month")]
     for col, (key, n, label, cls, view) in zip(st.columns(4), cards):
         with col.container(key=f"kpibox_{key}"):
             st.markdown(f"<div class='kpi {cls}'><span class='go'>View →</span><div class='num'>{n}</div><div class='lbl'>{label}</div></div>",
@@ -989,7 +995,7 @@ def to_frame(rows: list) -> pd.DataFrame:
         "Planned Delivery": r["planned_date"],
         "Status": status_text(r["status"]),
         "Overdue": "⚠️" if is_overdue(r) else "",
-        "Delivered": r["delivered_date"],
+        "Closed On": closed_date(r),
         "Folder Path": r["folder_path"],
     } for r in rows])
 
@@ -1054,10 +1060,10 @@ def page_list():
     def keep(r):
         if view == "Open" and r["status"] not in OPEN_STATUSES: return False
         if view == "New" and r["status"] != "submitted": return False
-        if view == "Completed this month" and not (r.get("delivered_date") and r["delivered_date"] >= t.replace(day=1)): return False
+        if view == "Closed this month" and not (r["status"] == "closed" and (closed_date(r) or date.min) >= t.replace(day=1)): return False
         if view == "Overdue" and not is_overdue(r): return False
         if view == "Due within 7 days" and not (r["status"] in OPEN_STATUSES and r["planned_date"] and t <= r["planned_date"] <= t + timedelta(days=7)): return False
-        if view == "Delivered / Closed" and r["status"] not in ("delivered", "closed"): return False
+        if view == "Closed" and r["status"] != "closed": return False
         if view.startswith("Status: ") and STATUS[r["status"]] != view[8:]: return False
         if country and r["country_code"] != country: return False
         if prio and priority_of(r) != prio: return False
@@ -1144,21 +1150,14 @@ def page_detail():
                 else:
                     st.caption(f"• {when} · {e['author']} — {e['body']}")
             with st.form("comment", clear_on_submit=True):
-                body = st.text_area("Comment", placeholder="Questions, answers to info requests, progress notes", label_visibility="collapsed")
+                body = st.text_area("Comment", placeholder="Questions, answers, progress notes", label_visibility="collapsed")
                 cc1, cc2 = st.columns(2)
                 send = cc1.form_submit_button("Post comment", type="primary")
-                answer = False
-                if r["requester"] == me()["name"] and r["status"] == "info_needed":
-                    answer = cc2.form_submit_button("Post + mark info provided")
-            if send or answer:
+            if send:
                 if not body.strip():
                     st.warning("Please write a comment.")
                 else:
                     add_comment(r["id"], body.strip(), me()["name"])
-                    if answer:
-                        update_request(r["id"], {"status": "reviewing"},
-                                       [("status", f"Status: {STATUS['info_needed']} → {STATUS['reviewing']} (info provided)")],
-                                       me()["name"], r["status"])
                     st.rerun()
 
     with right:
@@ -1173,7 +1172,7 @@ def page_detail():
                     st.write(f"**Planned delivery**: {r['planned_date']}")
             else:
                 st.write("**Planned delivery**: TBD")
-            st.write(f"**Delivered**: {r['delivered_date'] or '-'}")
+            st.write(f"**Closed on**: {closed_date(r) or '-'}")
 
         with st.container(border=True):
             st.markdown("<div class='card-title'>Server Folder</div>", unsafe_allow_html=True)
@@ -1208,7 +1207,7 @@ def ra_panel(r: dict):
             assignee = st.selectbox("RA owner", opts, index=opts.index(cur_assignee) if cur_assignee in opts else 0,
                                     format_func=lambda x: x or "Unassigned")
             planned = st.date_input("Planned delivery date", value=r["planned_date"], format="YYYY-MM-DD",
-                                    help="Under Review / In Progress / Waiting 상태로 바꿀 때는 필수입니다.")
+                                    help="In Progress 로 바꿀 때는 필수입니다.")
             folder = st.text_input("Folder path (edit if needed)", value=r["folder_path"])
             save = st.form_submit_button("Save", type="primary", width="stretch")
         if save:
@@ -1237,15 +1236,11 @@ def ra_panel(r: dict):
 
 
 def sales_panel(r: dict):
-    can_close = r["status"] == "delivered"
     can_cancel = r["status"] in OPEN_STATUSES
-    if not (can_close or can_cancel):
+    if not can_cancel:
         return
     with st.container(border=True):
         st.markdown("<div class='card-title'>Requester Actions</div>", unsafe_allow_html=True)
-        if can_close and st.button("Confirm receipt (close)", type="primary", width="stretch"):
-            update_request(r["id"], {"status": "closed"}, [("status", f"Status: {STATUS[r['status']]} → {STATUS['closed']} (receipt confirmed)")], me()["name"], r["status"])
-            st.rerun()
         if can_cancel:
             reason = st.text_input("Reason for cancellation")
             if st.button("Cancel request", width="stretch"):
@@ -1372,7 +1367,7 @@ def page_settings():
 # ═══════════════════════════════════════════════════════════════════════════
 PAGES = ["Dashboard", "New Request", "Request List", "Request Detail"]
 NAV_PAGES = ["Dashboard", "Request List"]
-LIST_VIEWS = ["Open", "New", "Overdue", "Due within 7 days", "Completed this month", "Delivered / Closed", "All"] + [f"Status: {v}" for v in STATUS.values()]
+LIST_VIEWS = ["Open", "New", "Overdue", "Due within 7 days", "Closed this month", "Closed", "All"] + [f"Status: {v}" for v in STATUS.values()]
 
 
 @st.dialog("RA only")

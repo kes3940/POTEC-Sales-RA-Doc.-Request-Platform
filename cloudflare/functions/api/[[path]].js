@@ -130,7 +130,7 @@ async function route(request, env, path) {
     const b = await request.json();
     const user = s.name;
     if (!isRA(s)) {
-      // Sales: comments, and closing / cancelling / answering their own requests
+      // Sales: comments, and cancelling their own open requests
       if (b.action === 'comment') {
         return json(await gasPost(env, { action: 'comment', req_no: b.req_no, body: String(b.body || ''), user }));
       }
@@ -139,10 +139,8 @@ async function route(request, env, path) {
         const r = (d.requests || []).find(x => x.req_no === b.req_no);
         if (!r || r.requester !== user) return json({ error: 'You can only change your own requests.' }, 403);
         const st = (b.patch || {}).status;
-        const ok = Object.keys(b.patch || {}).length === 1 && (
-          (st === 'closed' && r.status === 'delivered') ||
-          (st === 'cancelled' && ['submitted', 'reviewing', 'info_needed', 'in_progress', 'waiting_external', 'on_hold'].includes(r.status)) ||
-          (st === 'reviewing' && r.status === 'info_needed'));
+        const ok = Object.keys(b.patch || {}).length === 1 &&
+          st === 'cancelled' && ['submitted', 'reviewing', 'info_needed', 'in_progress', 'waiting_external', 'on_hold'].includes(r.status);
         if (!ok) return json({ error: 'Not allowed for Sales accounts.' }, 403);
         return json(await gasPost(env, { action: 'update', req_no: b.req_no, patch: { status: st }, notes: b.notes || [], user }));
       }
