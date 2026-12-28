@@ -51,14 +51,14 @@ STATUS = {
 }
 # statuses used before 2026-12-28 are shown as the nearest simple status
 LEGACY_STATUS = {"reviewing": "in_progress", "info_needed": "in_progress", "waiting_external": "in_progress", "delivered": "closed"}
-STATUS_COLOR = {
-    "submitted": ("#EEF0F4", "#424A5C"),
-    "in_progress": ("#DCEBFA", "#1B5FB5"),
-    "closed": ("#E3F5EA", "#1E7B4A"),
-    "on_hold": ("#FFF1DC", "#B7701B"),
-    "cancelled": ("#FDECEA", "#B42318"),
+STATUS_COLOR = {  # (background, text)
+    "submitted": ("#FDECEA", "#C62828"),    # red
+    "in_progress": ("#E3F5EA", "#1E7B4A"),  # green
+    "closed": ("#EEF0F2", "#6B7280"),       # grey
+    "on_hold": ("#FFF6D1", "#A16B00"),      # yellow
+    "cancelled": ("#F1EAFB", "#6D3FC0"),    # purple
 }
-STATUS_ICON = {"submitted": "⚪", "in_progress": "🔵", "closed": "🟢", "on_hold": "🟠", "cancelled": "🔴"}
+STATUS_ICON = {"submitted": "🔴", "in_progress": "🟢", "closed": "⚪", "on_hold": "🟡", "cancelled": "🟣"}
 OPEN_STATUSES = ["submitted", "in_progress", "on_hold"]
 NEEDS_PLANNED = ["in_progress"]
 
