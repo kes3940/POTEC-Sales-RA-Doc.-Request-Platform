@@ -83,6 +83,7 @@ DEFAULT_SETTINGS = {
         "Labels / Product Photos", "Test Reports (IEC 60601 etc.)", "Risk Management / Clinical Evaluation Summary", "Other",
     ],
     "legalization": ["Not required", "Notarization", "Apostille", "Embassy Legalization", "Not sure (RA to check)"],
+    "ask_legalization": False,  # show the Notarization / Apostille question (off while RA does not handle notarization)
     "favorite_countries": ["US", "JP", "CN", "BR", "MX", "IN", "VN", "TH", "ID", "SA", "AE", "TR", "RU", "AU"],
 }
 LIST_SETTING_KEYS = ["purposes", "documents", "legalization"]
@@ -947,7 +948,7 @@ def page_new():
         copies = c6.text_input("No. of hard copies", key=k("copies"), placeholder="e.g. 2 originals",
                                disabled="Hard Copy" not in (fmt or []))
         priority = c7.pills("Priority *", PRIORITIES, key=k("prio"), default="Medium")
-        legal = st.selectbox("Notarization / Apostille", s["legalization"], key=k("legal"))
+        legal = st.selectbox("Notarization / Apostille", s["legalization"], key=k("legal")) if s.get("ask_legalization") else ""
         details = st.text_area("Details", key=k("details"), placeholder="Local requirements, specific templates, summary of the dealer's e-mail, deadline if any")
         ref_link = st.text_input("Reference link", key=k("ref"), placeholder="Shared link to local templates or e-mails (optional)")
         submitted = st.button("Submit Request", type="primary")
@@ -1127,7 +1128,7 @@ def page_detail():
                 "Letter / Declaration": r.get("letter_content") or None,
                 "Format": (r.get("doc_format") or "-") + (f" · {r['copies']}" if r.get("copies") else ""),
                 "Priority": PRIORITY_BADGE.get(priority_of(r), "-"),
-                "Notarization / Apostille": r["legalization"] or "-",
+                "Notarization / Apostille": (r["legalization"] or "-") if s.get("ask_legalization") else None,
                 "Desired date": str(r["desired_date"]) if r.get("desired_date") else None,
                 "Details": r["details"] or "-",
                 "Reference link": r["ref_link"] or "-",
@@ -1321,6 +1322,8 @@ def page_settings():
         with st.form("lists"):
             documents = st.text_area("Requested documents", "\n".join(s["documents"]), height=300)
             purposes = st.text_area("Purposes", "\n".join(s["purposes"]), height=150)
+            ask_legal = st.checkbox("Ask about Notarization / Apostille on the request form", value=bool(s.get("ask_legalization")),
+                                    help="RA가 공증 업무를 맡을 때 켜세요. 끄면 구글 폼과 요청 상세에서 이 항목이 숨겨집니다.")
             legal = st.text_area("Notarization / Apostille options", "\n".join(s["legalization"]), height=130)
             fav = st.text_input("Frequently used countries (ISO 2-letter codes, comma separated)", ", ".join(s["favorite_countries"]))
             if st.form_submit_button("Save lists", type="primary"):
@@ -1328,6 +1331,7 @@ def page_settings():
                 save_setting("documents", lines(documents))
                 save_setting("purposes", lines(purposes))
                 save_setting("legalization", lines(legal))
+                save_setting("ask_legalization", ask_legal)
                 save_setting("favorite_countries", [v.strip().upper() for v in fav.split(",") if v.strip()])
                 st.success("Saved.")
 

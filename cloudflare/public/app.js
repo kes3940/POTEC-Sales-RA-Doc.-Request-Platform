@@ -303,7 +303,7 @@ function pageDetail(no) {
     ['Dealer / Agent', r.dealer || '-'], ['Model(s)', r.models.join(', ')], ['Purpose', r.purpose || '-'], ['Documents', r.documents.join(', ')],
     r.letter_content ? ['Letter / Declaration', r.letter_content] : null,
     ['Format', (r.doc_format || '-') + (r.copies ? ' · ' + r.copies : '')], ['Priority', null, pbadge(priorityOf(r))],
-    ['Notarization / Apostille', r.legalization || '-'], ['Details', r.details || '-'],
+    ...(settings().ask_legalization ? [['Notarization / Apostille', r.legalization || '-']] : []), ['Details', r.details || '-'],
     ['Reference link', null, r.ref_link ? `<a href="${esc(r.ref_link)}" target="_blank" rel="noopener">${esc(r.ref_link)}</a>` : '-'],
     ['Source', r.source === 'form' ? 'Google Form' : (r.source || '-')]].filter(Boolean);
   const evs = eventsOf(r.req_no);
@@ -386,7 +386,7 @@ function pageSettings(tab) {
   } else if (tab === 'lists') {
     const ta = (id, label, arr) => `<div class="field"><label class="f">${label}</label><textarea class="input" id="${id}" rows="8">${esc((arr || []).join('\n'))}</textarea></div>`;
     body = `<p class="muted">한 줄에 하나씩 입력합니다. 저장하면 구글 폼 선택지에도 자동으로 반영됩니다.</p>
-      <div class="grid2" style="grid-template-columns:1fr 1fr"><div>${ta('lDocs', 'Requested documents', st.documents)}</div><div>${ta('lPurp', 'Purposes', st.purposes)}${ta('lLegal', 'Notarization / Apostille', st.legalization)}</div></div>
+      <div class="grid2" style="grid-template-columns:1fr 1fr"><div>${ta('lDocs', 'Requested documents', st.documents)}</div><div>${ta('lPurp', 'Purposes', st.purposes)}<label class="chk" style="display:block;margin:4px 0 8px"><input type="checkbox" id="lAskLegal" ${st.ask_legalization ? 'checked' : ''}> Ask about Notarization / Apostille on the request form</label><div class="muted" style="margin-bottom:8px">RA가 공증 업무를 맡을 때 켜세요. 끄면 구글 폼과 요청 상세에서 이 항목이 숨겨집니다.</div>${ta('lLegal', 'Notarization / Apostille options', st.legalization)}</div></div>
       <div class="field"><label class="f">Frequently used countries (ISO codes, comma separated – shown first in the form)</label><input class="input" id="lFav" value="${esc((st.favorite_countries || []).join(', '))}"></div>
       <button class="btn primary" id="lSave">Save lists</button>`;
   } else {
@@ -561,7 +561,7 @@ function bindSettings(tab) {
     const lines = id => document.getElementById(id).value.split('\n').map(x => x.trim()).filter(Boolean);
     document.getElementById('lSave').onclick = async () => {
       const fav = document.getElementById('lFav').value.split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
-      for (const [key, value] of [['documents', lines('lDocs')], ['purposes', lines('lPurp')], ['legalization', lines('lLegal')], ['favorite_countries', fav]]) {
+      for (const [key, value] of [['documents', lines('lDocs')], ['purposes', lines('lPurp')], ['legalization', lines('lLegal')], ['ask_legalization', document.getElementById('lAskLegal').checked], ['favorite_countries', fav]]) {
         if (!(await act({ action: 'save_setting', key, value }))) return;
       }
       S.flash = 'Lists saved. 구글 폼 선택지도 업데이트되었습니다.'; render();

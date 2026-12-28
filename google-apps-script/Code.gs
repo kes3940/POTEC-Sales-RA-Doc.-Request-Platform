@@ -26,6 +26,7 @@ var DEFAULT_SETTINGS = {
     'Labels / Product Photos', 'Test Reports (IEC 60601 etc.)', 'Risk Management / Clinical Evaluation Summary', 'Other'
   ],
   legalization: ['Not required', 'Notarization', 'Apostille', 'Embassy Legalization', 'Not sure (RA to check)'],
+  ask_legalization: false, // 공증/아포스티유 문항을 폼에 보일지 (RA가 공증 업무를 맡으면 true)
   favorite_countries: ['US', 'JP', 'CN', 'BR', 'MX', 'IN', 'VN', 'TH', 'ID', 'SA', 'AE', 'TR', 'RU', 'AU'],
   ra_emails: [],          // 새 요청 알림을 받을 RA 메일 주소
   app_url: ''             // Streamlit 앱 주소 (메일 안 "앱에서 보기" 링크)
@@ -172,9 +173,9 @@ function buildForm_(form) {
   form.addTextItem().setTitle(Q.copies).setHelpText('Hard Copy 인 경우. 예: 원본 2부');
   form.addMultipleChoiceItem().setTitle(Q.priority)
       .setHelpText('🔴 High: 1주 이내 / 🟠 Medium: 2~3주 / 🟢 Low: 일정 여유').setChoiceValues(['High', 'Medium', 'Low']).setRequired(true);
-  form.addListItem().setTitle(Q.legal).setChoiceValues(s.legalization).setRequired(true);
   form.addParagraphTextItem().setTitle(Q.details).setHelpText('현지 요구사항, 딜러 메일 요약, 마감일 등');
   form.addTextItem().setTitle(Q.ref).setHelpText('현지 양식·메일 공유 링크 (선택)');
+  syncLegalItem_(form, s);
 }
 
 /** Settings 의 목록(목적, 문서, 공증, 자주 쓰는 국가)을 Form 선택지에 반영 */
@@ -194,7 +195,30 @@ function refreshFormChoices() {
     if (t === FormApp.ItemType.LIST) it.asListItem().setChoiceValues(v);
     if (t === FormApp.ItemType.CHECKBOX) it.asCheckboxItem().setChoiceValues(v);
   });
+  syncLegalItem_(form, s);
 }
+
+/** 공증/아포스티유 문항: Settings 의 ask_legalization 이 true 일 때만 폼에 둔다 (Priority 바로 다음). */
+function syncLegalItem_(form, s) {
+  var items = form.getItems();
+  var legal = null, prio = -1;
+  items.forEach(function (it, i) {
+    if (it.getTitle() === Q.legal) legal = it;
+    if (it.getTitle() === Q.priority) prio = i;
+  });
+  if (!s.ask_legalization) {
+    if (legal) form.deleteItem(legal);
+    return;
+  }
+  if (legal) return;
+  var item = form.addListItem().setTitle(Q.legal).setChoiceValues(s.legalization).setRequired(true);
+  if (prio >= 0) form.moveItem(form.getItems().length - 1, prio + 1);
+  return item;
+}
+
+/** Apps Script 편집기에서 직접 실행해도 됩니다: 공증 문항 숨기기 / 다시 보이기 */
+function hideNotarization() { writeSetting_('ask_legalization', false); refreshFormChoices(); }
+function showNotarization() { writeSetting_('ask_legalization', true); refreshFormChoices(); }
 
 // ─────────────────────────────────────────────────────────────────────────
 // 2. Form 제출 처리
@@ -261,7 +285,7 @@ function doPost(e) {
         return json_({ ok: true });
       case 'save_setting':
         writeSetting_(b.key, b.value);
-        if (['purposes', 'documents', 'legalization', 'favorite_countries'].indexOf(b.key) >= 0) refreshFormChoices();
+        if (['purposes', 'documents', 'legalization', 'ask_legalization', 'favorite_countries'].indexOf(b.key) >= 0) refreshFormChoices();
         return json_({ ok: true });
       case 'replace':
         if (['Users', 'Registrations'].indexOf(b.table) < 0) throw new Error('table not allowed');
@@ -379,7 +403,7 @@ function notify_(row) {
     row.letter_content ? 'Letter / Declaration: ' + row.letter_content : '',
     'Format: ' + row.doc_format + (row.copies ? ' (' + row.copies + ')' : ''),
     'Priority: ' + row.priority,
-    'Notarization / Apostille: ' + row.legalization,
+    row.legalization ? 'Notarization / Apostille: ' + row.legalization : '',
     row.details ? 'Details: ' + row.details : '',
     row.ref_link ? 'Reference: ' + row.ref_link : '',
     '',
