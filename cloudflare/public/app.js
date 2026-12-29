@@ -338,18 +338,18 @@ function pageDetail(no) {
     `<div class="field" style="max-width:640px"><label class="f">Switch request</label><select class="input" id="dSwitch">${all.map(x =>
       `<option value="${esc(x.req_no)}" ${x.req_no === r.req_no ? 'selected' : ''}>${esc(x.req_no)} · ${esc(countryLabel(x.country_code))} · ${esc(x.models.join(', '))} · ${esc(STATUS[x.status])}</option>`).join('')}</select></div>
     <div class="grid2"><div>
-      <div class="card"><div class="card-title">Request</div><div class="kv">${kv.map(([k, v, h]) => `<div class="k">${esc(k)}</div><div class="v">${h ?? esc(v)}</div>`).join('')}</div></div>
-      <div class="card"><div class="card-title">History &amp; Comments</div><div class="hist">${evs.map(e => e.kind === 'comment'
+      <div class="card"><div class="card-title sec">Request</div><div class="kv">${kv.map(([k, v, h]) => `<div class="k">${esc(k)}</div><div class="v">${h ?? esc(v)}</div>`).join('')}</div></div>
+      <div class="card"><div class="card-title sec">History &amp; Comments</div><div class="hist">${evs.map(e => e.kind === 'comment'
         ? `<div class="cm"><div class="who">💬 ${esc(String(e.created_at).slice(0, 16))} · ${esc(e.author)}</div>${esc(e.body)}</div>`
         : `<div class="ev">• ${esc(String(e.created_at).slice(0, 16))} · ${esc(e.author)} — ${esc(e.body)}</div>`).join('') || '<div class="muted">No history yet.</div>'}</div>
         <textarea class="input" id="cBody" placeholder="Questions, answers, progress notes"></textarea>
         <div class="row" style="margin-top:8px"><button class="btn primary" id="cPost">Post comment</button></div></div>
     </div><div>
-      <div class="card"><div class="card-title">Progress</div>
+      <div class="card"><div class="card-title sec">Progress</div>
         <p><b>Status</b>&nbsp;&nbsp;${badge(r.status)}</p><p><b>RA owner</b>: ${esc(r.assignee || 'Unassigned')}</p>
         <p><b>Planned delivery</b>: ${r.planned_date ? (isOverdue(r) ? `<span class="red">${esc(r.planned_date)} (overdue)</span>` : esc(r.planned_date)) : 'TBD'}</p>
         <p><b>Closed on</b>: ${esc(closedDate(r) || '-')}</p></div>
-      <div class="card"><div class="card-title">Server Folder</div>
+      <div class="card"><div class="card-title sec">Server Folder</div>
         <div class="muted" style="margin-bottom:6px">경로를 누르면 복사됩니다. 그다음 <b>Win+R → Ctrl+V → Enter</b> 로 폴더가 바로 열립니다.</div>
         <button class="code folderlink" data-copy="${esc(r.folder_path || '')}" title="Click to copy, then Win+R → Ctrl+V → Enter"><span>📁 ${esc(r.folder_path || '-')}</span><span class="cp">Copy</span></button>
         <div class="muted" style="margin:10px 0 6px">Final documents (${esc(subs[subs.length - 1])})</div>
@@ -362,7 +362,7 @@ function pageDetail(no) {
 function raPanel(r) {
   const ras = (S.data.users || []).filter(u => u.active && (u.role === 'ra' || u.role === 'admin')).map(u => u.name);
   if (r.assignee && !ras.includes(r.assignee)) ras.push(r.assignee);
-  return `<div class="card"><div class="card-title">RA Actions</div>
+  return `<div class="card"><div class="card-title sec">RA Actions</div>
     ${r.assignee ? '' : '<button class="btn wide" id="raAssign" style="margin-bottom:12px">Assign to me</button>'}
     <div class="field"><label class="f">Status</label><select class="input" id="raStatus">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
     <div class="field"><label class="f">RA owner</label><select class="input" id="raOwner"><option value="">Unassigned</option>${ras.map(n => `<option ${n === r.assignee ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
@@ -374,7 +374,7 @@ function raPanel(r) {
 function salesPanel(r) {
   const canCancel = OPEN_STATUSES.includes(r.status);
   if (!canCancel) return '';
-  return `<div class="card"><div class="card-title">Requester Actions</div>
+  return `<div class="card"><div class="card-title sec">Requester Actions</div>
     ${canCancel ? '<div class="field"><label class="f">Reason for cancellation</label><input class="input" id="sReason"></div><button class="btn wide danger" id="sCancel">Cancel request</button>' : ''}</div>`;
 }
 

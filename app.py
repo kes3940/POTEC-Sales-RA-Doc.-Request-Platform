@@ -179,9 +179,9 @@ def inject_css():
   .badge {{ display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }}
   .card-title {{ font-size: 17px; font-weight: 700; color: {NAVY}; margin-bottom: 6px; }}
   .muted {{ color: #667085; font-size: 12.5px; }}
-  .stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"] {{
+  .stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"], .stFormSubmitButton > button[kind="primaryFormSubmit"] {{
     background: {BLUE}; border: none; }}
-  .stButton > button[kind="primary"]:hover, .stFormSubmitButton > button[kind="primary"]:hover {{
+  .stButton > button[kind="primary"]:hover, .stFormSubmitButton > button[kind="primary"]:hover, .stFormSubmitButton > button[kind="primaryFormSubmit"]:hover {{
     background: {NAVY}; }}
   div[data-testid="stVerticalBlockBorderWrapper"] {{ border-radius: 14px; }}
   /* clickable KPI cards: an invisible button covers the whole card */
@@ -252,6 +252,10 @@ def inject_css():
   [class*="st-key-lrow_"] .stButton button {{ width: 100%; height: 100%; opacity: 0; cursor: pointer; }}
   [class*="st-key-lrow_"]:hover .lrow {{ background: {ICE}; box-shadow: inset 4px 0 0 {MID}; }}
   .st-key-list_adv_btn button p {{ font-size: 11.5px !important; white-space: nowrap; }}
+  /* request detail: coloured section title bands (same colours as the list header row) */
+  .card-title.sec {{ margin: -1rem -1rem 0.4rem; padding: 11px 1rem; background: #E3E7F5; border-bottom: 2px solid #C3CAE6;
+                     border-radius: 13px 13px 0 0; font-size: 16px; }}
+  [data-testid="stMarkdownContainer"]:has(> div > .card-title.sec), [data-testid="stMarkdown"]:has(.card-title.sec) {{ overflow: visible; }}
   /* priority pills coloured like the list badges (High red, Medium orange, Low green) */
   [class*="st-key-nf_prio_"] button {{ border-width: 2px; font-weight: 700; }}
   [class*="st-key-nf_prio_"] button:nth-of-type(1) {{ border-color: #E4572E; color: #C0352B; }}
@@ -1158,7 +1162,7 @@ def page_detail():
     left, right = st.columns([2, 1])
     with left:
         with st.container(border=True):
-            st.markdown("<div class='card-title'>Request</div>", unsafe_allow_html=True)
+            st.markdown("<div class='card-title sec'>Request</div>", unsafe_allow_html=True)
             info = {
                 "Requester": f"{r['requester']} · {r['created_at']:%Y-%m-%d %H:%M}",
                 "Dealer / Agent": r["dealer"] or "-",
@@ -1181,7 +1185,7 @@ def page_detail():
                 b.write(val)
 
         with st.container(border=True):
-            st.markdown("<div class='card-title'>History & Comments</div>", unsafe_allow_html=True)
+            st.markdown("<div class='card-title sec'>History & Comments</div>", unsafe_allow_html=True)
             for e in list_events(r["id"]):
                 when = f"{e['created_at']:%Y-%m-%d %H:%M}"
                 if e["kind"] == "comment":
@@ -1203,7 +1207,7 @@ def page_detail():
 
     with right:
         with st.container(border=True):
-            st.markdown("<div class='card-title'>Progress</div>", unsafe_allow_html=True)
+            st.markdown("<div class='card-title sec'>Progress</div>", unsafe_allow_html=True)
             st.markdown(f"**Status**&nbsp;&nbsp;{badge(r['status'])}", unsafe_allow_html=True)
             st.write(f"**RA owner**: {r['assignee'] or 'Unassigned'}")
             if r["planned_date"]:
@@ -1216,7 +1220,7 @@ def page_detail():
             st.write(f"**Closed on**: {closed_date(r) or '-'}")
 
         with st.container(border=True):
-            st.markdown("<div class='card-title'>Server Folder</div>", unsafe_allow_html=True)
+            st.markdown("<div class='card-title sec'>Server Folder</div>", unsafe_allow_html=True)
             path = r["folder_path"]
             st.caption("오른쪽 위 복사 아이콘을 누른 뒤 Win+R → Ctrl+V → Enter 로 폴더가 바로 열립니다.")
             st.code(path, language=None, wrap_lines=True)
@@ -1236,7 +1240,7 @@ def ra_panel(r: dict):
     ra_names = users[users["role"].isin(["ra", "admin"])]["name"].tolist()
     keys = list(STATUS.keys())
     with st.container(border=True):
-        st.markdown("<div class='card-title'>RA Actions</div>", unsafe_allow_html=True)
+        st.markdown("<div class='card-title sec'>RA Actions</div>", unsafe_allow_html=True)
         if not r["assignee"] and st.button("Assign to me", width="stretch"):
             update_request(r["id"], {"assignee": me()["name"]}, [("field", f"RA owner: Unassigned → {me()['name']}")], me()["name"], r["status"])
             st.session_state.flash = "You are now the owner. Please set the status and planned delivery date."
@@ -1281,7 +1285,7 @@ def sales_panel(r: dict):
     if not can_cancel:
         return
     with st.container(border=True):
-        st.markdown("<div class='card-title'>Requester Actions</div>", unsafe_allow_html=True)
+        st.markdown("<div class='card-title sec'>Requester Actions</div>", unsafe_allow_html=True)
         if can_cancel:
             reason = st.text_input("Reason for cancellation")
             if st.button("Cancel request", width="stretch"):
