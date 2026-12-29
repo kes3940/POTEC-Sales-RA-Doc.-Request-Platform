@@ -169,4 +169,7 @@ a.lrow:hover { background: var(--ice); box-shadow: inset 4px 0 0 var(--mid); }
 .main.detail { zoom: .9; }
 
 /* world map zoom window: the map frame fills the screen */
-iframe.map.zoomed { position: fixed !important; inset: 0; width: 100vw !important; height: 100vh !important; z-index: 3000; background: #fff; }
+iframe.map.zoomed { position: fixed !important; left: 10vw; top: 50%; transform: translateY(-50%); width: 80vw !important;
+  height: min(85vh, calc(80vw * 0.49 + 52px)) !important; z-index: 3000;
+  background: #fff; border-radius: 14px; box-shadow: 0 20px 60px rgba(17,27,92,.35); }
+.map-backdrop { position: fixed; inset: 0; background: rgba(17,27,92,.45); z-index: 2999; cursor: pointer; }

@@ -93,10 +93,8 @@ td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
     <div class="mapcard" id="mapcard" title="Click to open a larger map">
       <div class="ztools" id="ztools">
         <span class="zt">Global Registration<small id="zsub"></small></span>
-        <button type="button" data-region="world">World</button><button type="button" data-region="asia">Asia</button>
-        <button type="button" data-region="europe">Europe</button><button type="button" data-region="mideast">Middle East</button>
-        <button type="button" data-region="americas">Americas</button><button type="button" data-region="oceania">Oceania</button>
-        <span class="sp"></span><span style="font-size:11px;opacity:.85">Scroll = zoom · Drag = move · Esc = close</span>
+        <span class="sp"></span><span style="font-size:11px;opacity:.85">Scroll on an area to zoom in · Drag = move · Click a country for details</span>
+        <button type="button" data-region="world" title="Show the whole world">World</button>
         <button type="button" id="zin" title="Zoom in">＋</button><button type="button" id="zout" title="Zoom out">－</button>
         <button type="button" class="zx" id="zclose">✕ Close</button>
       </div>
@@ -301,7 +299,7 @@ function openZoom(ev) {
   const pt = ev ? svgPoint(ev) : [W / 2, H / 2];
   zoomed = true; hideTip(); card.classList.add('zoomed'); card.title = '';
   try { parent.postMessage({potecMapZoom: true}, '*'); } catch (e) {}
-  setVB(0, 0, W); zoomAt(pt[0], pt[1], 2.5);
+  setVB(0, 0, W);   // open on the whole world, bigger window
   document.querySelectorAll('[data-region]').forEach(b => b.classList.remove('on'));
 }
 function closeZoom() {
@@ -317,6 +315,7 @@ document.getElementById('zout').onclick = ev => { ev.stopPropagation(); zoomAt(v
 document.querySelectorAll('[data-region]').forEach(b => b.onclick = ev => { ev.stopPropagation(); goRegion(b.dataset.region); });
 document.getElementById('zdetail').addEventListener('click', ev => ev.stopPropagation());
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeZoom(); });
+window.addEventListener('message', ev => { if (ev.data && ev.data.potecMapClose) closeZoom(); });
 svg.addEventListener('wheel', ev => {
   if (!zoomed) return;
   ev.preventDefault(); const [px, py] = svgPoint(ev); zoomAt(px, py, ev.deltaY < 0 ? 1.25 : 1 / 1.25);

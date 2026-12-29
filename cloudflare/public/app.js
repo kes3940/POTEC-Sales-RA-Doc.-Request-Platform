@@ -125,7 +125,18 @@ const go = h => { if (location.hash === h) render(); else location.hash = h; };
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
 window.addEventListener('message', e => {
   if (e.data && e.data.potecMapHeight) { const f = document.querySelector('iframe.map'); if (f) f.style.height = (e.data.potecMapHeight + 4) + 'px'; }
-  if (e.data && 'potecMapZoom' in e.data) { const f = document.querySelector('iframe.map'); if (f) f.classList.toggle('zoomed', !!e.data.potecMapZoom); document.body.style.overflow = e.data.potecMapZoom ? 'hidden' : ''; }
+  if (e.data && 'potecMapZoom' in e.data) {
+    const f = document.querySelector('iframe.map'), on = !!e.data.potecMapZoom;
+    if (f) f.classList.toggle('zoomed', on);
+    document.body.style.overflow = on ? 'hidden' : '';
+    let bd = document.getElementById('mapBackdrop');
+    if (on && !bd) {
+      bd = document.createElement('div'); bd.id = 'mapBackdrop'; bd.className = 'map-backdrop';
+      bd.onclick = () => { if (f) f.contentWindow.postMessage({potecMapClose: true}, '*'); };
+      document.body.appendChild(bd);
+    }
+    if (!on && bd) bd.remove();
+  }
 });
 
 async function render() {
