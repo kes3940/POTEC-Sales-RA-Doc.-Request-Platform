@@ -2,9 +2,9 @@
 <html><head><meta charset="utf-8">
 <style>
 :root{
-  --navy:#0B2A7A; --blue:#143296; --mid:#2F6FD0; --sky:#4FA3E0; --ice:#EAF2FD;
+  --navy:#111B5C; --blue:#182678; --mid:#3699FE; --sky:#6880C0; --ice:#EEF1FA;
   --ocean:#EEF4FC; --land:#D3DCE7; --land-line:#FFFFFF; --fg:#17202a; --muted:#5d6b78; --line:#D6E0EC;
-  --ok:#143296; --pr:#F2A541; --wd:#A3ADB8; --c:#143296;
+  --ok:#182678; --pr:#F2A541; --wd:#A3ADB8; --c:#182678;
   --font:Verdana, Geneva, Tahoma, sans-serif;
 }
 *{box-sizing:border-box}
@@ -94,7 +94,7 @@ document.getElementById('sampleNote').hidden = !SAMPLE;
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const models = [...new Set(REGS.map(r => r.model))].sort();
-const colorOf = m => MODEL_COLORS[m] || '#143296';
+const colorOf = m => MODEL_COLORS[m] || '#182678';
 const byNum = {};   // num -> info
 for (const r of REGS) { byNum[r.num] ??= {cc:r.cc, name:r.name, lon:r.lon, lat:r.lat}; }
 
@@ -105,7 +105,7 @@ const sw = document.getElementById('switch');
 const countriesFor = m => new Set(REGS.filter(r => (m==='ALL' || r.model===m) && r.status!=='Withdrawn').map(r => r.num));
 for (const m of ['ALL', ...models]) {
   const b = document.createElement('button'); b.type='button'; b.className='chip'; b.id='chip-'+m;
-  b.style.setProperty('--c', m==='ALL' ? '#143296' : colorOf(m));
+  b.style.setProperty('--c', m==='ALL' ? '#182678' : colorOf(m));
   const n = new Set(REGS.filter(r => (m==='ALL'||r.model===m) && r.status==='Registered').map(r=>r.num)).size;
   b.innerHTML = `<span class="dot"></span><span>${m==='ALL' ? 'All models' : esc(m)}</span><span class="n">${n} ${n===1?"country":"countries"}</span>`;
   b.onclick = () => { cur = m; sel = null; render(); };
@@ -127,7 +127,7 @@ const cEls = feats.map(f => { const p = el('path', {d: path(f), class:'country',
 const gPins = el('g', {});
 const [kx, ky] = proj(KR);
 const hq = el('g', {class:'hq', transform:`translate(${kx},${ky})`});
-el('circle', {r:4, fill:'#0B2A7A'}, hq); el('rect', {x:4, y:-22, width:26, height:14, rx:3, fill:'#0B2A7A'}, hq);
+el('circle', {r:4, fill:'#111B5C'}, hq); el('rect', {x:4, y:-22, width:26, height:14, rx:3, fill:'#111B5C'}, hq);
 const hqt = el('text', {x:17, y:-15}, hq); hqt.textContent = 'HQ';
 
 const tip = document.getElementById('tip'), card = document.getElementById('mapcard');
@@ -158,7 +158,7 @@ function stateOf(num) {
 
 function render() {
   for (const m of ['ALL', ...models]) document.getElementById('chip-'+m).setAttribute('aria-pressed', m===cur);
-  const col = cur==='ALL' ? '#143296' : colorOf(cur);
+  const col = cur==='ALL' ? '#182678' : colorOf(cur);
   const nums = new Set(REGS.filter(r => cur==='ALL' || r.model===cur).map(r => r.num));
   for (const p of cEls) {
     const st = nums.has(p._id) ? stateOf(p._id) : null;

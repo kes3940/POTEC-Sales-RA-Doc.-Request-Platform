@@ -32,12 +32,13 @@ LOGO_PATH = ASSETS / "potec_logo.png"
 # ═══════════════════════════════════════════════════════════════════════════
 # Brand colours (POTEC blue, gradient)
 # ═══════════════════════════════════════════════════════════════════════════
-NAVY = "#0B2A7A"
-BLUE = "#143296"      # POTEC logo blue
-MID = "#2F6FD0"
-SKY = "#4FA3E0"
-ICE = "#EAF2FD"
-PALETTE = ["#143296", "#4FA3E0", "#F2A541", "#2BAE66", "#7B61C9", "#E4572E", "#8CCBF2", "#D94F8A", "#3BB5B0", "#C2A100", "#9AA5B1", "#5C6B7A", "#2F6FD0"]
+NAVY = "#111B5C"     # darker shade for hover
+BLUE = "#182678"     # POTEC homepage navy (menu panel)
+MID = "#3699FE"      # POTEC homepage accent blue
+SKY = "#6880C0"      # POTEC homepage sub-link blue
+ICE = "#EEF1FA"
+LINK = "#2259CF"
+PALETTE = ["#182678", "#3699FE", "#F2A541", "#2BAE66", "#7B61C9", "#E4572E", "#9DB0E0", "#D94F8A", "#3BB5B0", "#C2A100", "#9AA5B1", "#5C6B7A", "#6880C0"]
 
 # ═══════════════════════════════════════════════════════════════════════════
 # Constants
@@ -146,7 +147,7 @@ def inject_css():
   [data-testid="stIconMaterial"], .material-symbols-rounded, [class*="material-symbols"] {{ font-family: "Material Symbols Rounded" !important; }}
   code, pre, .stCode * {{ font-family: Consolas, "Courier New", monospace !important; }}
   [data-testid="stSidebar"] {{
-    background: linear-gradient(180deg, {NAVY} 0%, {BLUE} 45%, {MID} 80%, {SKY} 100%);
+    background: {BLUE};
   }}
   [data-testid="stSidebar"] * {{ color: #FFFFFF; }}
   [data-testid="stSidebar"] [data-testid="stAlert"] * {{ color: #1d2433; }}
@@ -164,11 +165,11 @@ def inject_css():
   .logo-card .sub {{ color: {BLUE} !important; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; margin-top: 6px; white-space: nowrap; }}
   [data-testid="stMainBlockContainer"], .block-container {{ padding-top: 3.4rem !important; padding-bottom: 3rem !important; }}
   header[data-testid="stHeader"] {{ background: transparent; }}
-  .hero {{ background: linear-gradient(100deg, {NAVY} 0%, {BLUE} 40%, {MID} 75%, {SKY} 100%);
+  .hero {{ background: {BLUE};
            border-radius: 16px; padding: 16px 26px; margin-bottom: 12px; color: #FFFFFF; }}
   .hero h1 {{ color: #FFFFFF; font-size: 25px; margin: 0; padding: 0; }}
   .hero p {{ color: rgba(255,255,255,0.88); margin: 4px 0 0; font-size: 14px; }}
-  .kpi {{ background: linear-gradient(160deg, #FFFFFF 0%, {ICE} 100%); border: 1px solid #D6E3F7;
+  .kpi {{ background: linear-gradient(160deg, #FFFFFF 0%, {ICE} 100%); border: 1px solid #D9DEF0;
           border-left: 6px solid {BLUE}; border-radius: 14px; padding: 14px 18px; }}
   .kpi .num {{ font-size: 32px; font-weight: 800; color: {NAVY}; line-height: 1.1; }}
   .kpi .lbl {{ color: #5B6B82; font-size: 13px; margin-top: 2px; }}
@@ -179,9 +180,9 @@ def inject_css():
   .card-title {{ font-size: 17px; font-weight: 700; color: {NAVY}; margin-bottom: 6px; }}
   .muted {{ color: #667085; font-size: 12.5px; }}
   .stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"] {{
-    background: linear-gradient(90deg, {BLUE} 0%, {MID} 100%); border: none; }}
+    background: {BLUE}; border: none; }}
   .stButton > button[kind="primary"]:hover, .stFormSubmitButton > button[kind="primary"]:hover {{
-    background: linear-gradient(90deg, {NAVY} 0%, {BLUE} 100%); }}
+    background: {NAVY}; }}
   div[data-testid="stVerticalBlockBorderWrapper"] {{ border-radius: 14px; }}
   /* clickable KPI cards: an invisible button covers the whole card */
   [class*="st-key-kpibox_"] {{ position: relative; }}
@@ -189,15 +190,15 @@ def inject_css():
   [class*="st-key-kpibox_"] .stButton {{ position: absolute; inset: 0; }}
   [class*="st-key-kpibox_"] .stButton button {{ width: 100%; height: 100%; opacity: 0; cursor: pointer; }}
   [class*="st-key-kpibox_"] .kpi {{ transition: transform .12s, box-shadow .12s; }}
-  [class*="st-key-kpibox_"]:hover .kpi {{ transform: translateY(-2px); box-shadow: 0 6px 16px rgba(20,50,150,.18); }}
+  [class*="st-key-kpibox_"]:hover .kpi {{ transform: translateY(-2px); box-shadow: 0 6px 16px rgba(24,38,120,.18); }}
   .kpi .go {{ float: right; color: {MID}; font-size: 12px; font-weight: 700; margin-top: 14px; }}
   /* floating "+" button (new request) */
   .st-key-fab_new {{ position: fixed; right: 34px; bottom: 34px; z-index: 1000; width: auto !important; }}
   .st-key-fab_new button, .st-key-fab_new a {{ width: 58px; height: 58px; border-radius: 50%; border: none; color: #FFFFFF;
-      background: linear-gradient(135deg, {BLUE} 0%, {SKY} 100%); box-shadow: 0 6px 18px rgba(11,42,122,.35);
+      background: {BLUE}; box-shadow: 0 6px 18px rgba(24,38,120,.35);
       display: flex; align-items: center; justify-content: center; padding: 0; }}
   .st-key-fab_new button p, .st-key-fab_new a p {{ font-size: 30px !important; font-weight: 400; line-height: 1; color: #FFFFFF !important; }}
-  .st-key-fab_new button:hover, .st-key-fab_new a:hover {{ background: linear-gradient(135deg, {NAVY} 0%, {MID} 100%); color: #FFFFFF; }}
+  .st-key-fab_new button:hover, .st-key-fab_new a:hover {{ background: {MID}; color: #FFFFFF; }}
   /* loading indicator: spinner in the middle of the screen while the app is working */
   @keyframes potec-spin {{ to {{ transform: rotate(360deg); }} }}
   @keyframes potec-show {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}
@@ -206,7 +207,7 @@ def inject_css():
       border: 5px dotted {MID}; border-top-color: {NAVY}; box-sizing: border-box; z-index: 100001; }}
   .stApp::before {{ content: "Loading…"; top: 50%; width: 150px; height: 128px; margin: -64px 0 0 -75px; box-sizing: border-box;
       padding-top: 92px; text-align: center; background: rgba(255,255,255,.97); border-radius: 18px;
-      box-shadow: 0 10px 30px rgba(11,42,122,.22); color: {NAVY}; font-size: 13px; font-weight: 700; letter-spacing: .04em; }}
+      box-shadow: 0 10px 30px rgba(24,38,120,.22); color: {NAVY}; font-size: 13px; font-weight: 700; letter-spacing: .04em; }}
   .stApp:has([data-testid^="stStatusWidgetRunning"])::after, .stApp:has([data-stale="true"])::after {{
       display: block; animation: potec-spin 1s linear infinite, potec-show .3s ease-out .25s both; }}
   .stApp:has([data-testid^="stStatusWidgetRunning"])::before, .stApp:has([data-stale="true"])::before {{
@@ -242,7 +243,7 @@ def inject_css():
   .lgrid {{ display: grid; grid-template-columns: 1.25fr 1.3fr 1.25fr 1.1fr 1.9fr .95fr 1.15fr .95fr 1.3fr 1.3fr; gap: 10px;
             align-items: center; padding: 10px 12px; font-size: 13px; border-bottom: 1px solid #E3EAF5; }}
   .lgrid > div {{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
-  .lhead {{ background: #DCE8FA; color: {NAVY}; font-weight: 700; border-radius: 10px 10px 0 0; border-bottom: 2px solid #B9CDEE; }}
+  .lhead {{ background: #E3E7F5; color: {NAVY}; font-weight: 700; border-radius: 10px 10px 0 0; border-bottom: 2px solid #C3CAE6; }}
   .lrow {{ background: #FFFFFF; color: #1d2433; transition: background .1s; }}
   .lrow .rno {{ font-weight: 700; color: {BLUE}; }}
   [class*="st-key-lrow_"] {{ position: relative; }}
