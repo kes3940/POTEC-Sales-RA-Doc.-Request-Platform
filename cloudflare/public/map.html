@@ -58,6 +58,26 @@ td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 .st-Registered{background:#2BAE66}.st-InProgress{background:var(--pr)}.st-Withdrawn{background:var(--wd)}.st-Expired{background:#E4572E}
 .mdl{display:inline-block;font:700 10.5px var(--font);padding:2px 7px;border-radius:5px;color:#fff}
 .sample{background:#FFF4D6;color:#8A5A00;border-radius:8px;padding:6px 10px;font-size:12px}
+/* zoom window: click the map to open; wheel = zoom, drag = move */
+.mapcard{cursor:zoom-in}
+.zoomhint{position:absolute;right:10px;top:8px;font-size:10.5px;color:var(--muted);background:rgba(255,255,255,.88);padding:4px 9px;border-radius:8px;pointer-events:none}
+.ztools{display:none}
+.mapcard.zoomed{position:fixed;inset:0;z-index:50;border-radius:0;border:0;cursor:grab;display:flex;flex-direction:column;background:linear-gradient(180deg,#F5F9FE 0%,var(--ocean) 100%)}
+.mapcard.zoomed.drag{cursor:grabbing}
+.mapcard.zoomed svg{flex:1;min-height:0;height:100%;touch-action:none}
+.mapcard.zoomed .zoomhint{display:none}
+.mapcard.zoomed .ztools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 14px;background:var(--blue);color:#fff}
+.ztools .zt{font-weight:700;font-size:13px;margin-right:10px}
+.ztools .zt small{font-weight:400;opacity:.8;font-size:11px;margin-left:6px}
+.ztools button{font:700 11.5px var(--font);border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.1);color:#fff;border-radius:7px;padding:5px 10px;cursor:pointer}
+.ztools button:hover,.ztools button.on{background:#fff;color:var(--blue)}
+.ztools .sp{flex:1}
+.ztools .zx{background:#fff;color:var(--blue)}
+.zdetail{display:none}
+.mapcard.zoomed .zdetail{display:block;position:absolute;right:14px;bottom:14px;width:min(560px,calc(100% - 28px));max-height:45%;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 8px 24px rgba(24,38,120,.18);cursor:default}
+.zdetail[hidden]{display:none!important}
+.mapcard.zoomed .keys{bottom:14px;left:14px}
+.country,.pin path{vector-effect:non-scaling-stroke}
 </style></head>
 <body>
 <div class="wrap">
@@ -70,8 +90,19 @@ td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
   <div id="sampleNote" class="sample" hidden>SAMPLE DATA – 실제 등록 현황이 아닙니다. Settings → Registrations 에서 실제 데이터로 바꿔 주세요.</div>
   <nav class="switch" id="switch"></nav>
   <div class="mapgrid">
-    <div class="mapcard" id="mapcard">
+    <div class="mapcard" id="mapcard" title="Click to open a larger map">
+      <div class="ztools" id="ztools">
+        <span class="zt">Global Registration<small id="zsub"></small></span>
+        <button type="button" data-region="world">World</button><button type="button" data-region="asia">Asia</button>
+        <button type="button" data-region="europe">Europe</button><button type="button" data-region="mideast">Middle East</button>
+        <button type="button" data-region="americas">Americas</button><button type="button" data-region="oceania">Oceania</button>
+        <span class="sp"></span><span style="font-size:11px;opacity:.85">Scroll = zoom · Drag = move · Esc = close</span>
+        <button type="button" id="zin" title="Zoom in">＋</button><button type="button" id="zout" title="Zoom out">－</button>
+        <button type="button" class="zx" id="zclose">✕ Close</button>
+      </div>
       <svg id="map" viewBox="0 0 960 470" role="img" aria-label="Registered countries by model"></svg>
+      <div class="zoomhint">🔍 Click to enlarge</div>
+      <div class="zdetail" id="zdetail" hidden></div>
       <div class="keys" id="keys"></div>
       <div class="tip" id="tip" hidden></div>
     </div>
@@ -93,6 +124,8 @@ const KR = [127.8, 36.3];
 document.getElementById('sampleNote').hidden = !SAMPLE;
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const blank = v => (v == null || ['nan', 'NaN', 'None', 'NaT', 'null', 'undefined'].includes(String(v).trim())) ? '' : v;
+for (const r of REGS) for (const k of ['authority', 'reg_no', 'reg_date', 'expiry', 'notes']) r[k] = blank(r[k]);
 const models = [...new Set(REGS.map(r => r.model))].sort();
 const colorOf = m => MODEL_COLORS[m] || '#182678';
 const byNum = {};   // num -> info
@@ -167,7 +200,7 @@ function render() {
     p.style.fillOpacity = st==='ok' && cur==='ALL' ? Math.min(1, .45 + .18 * new Set(rowsFor(p._id).filter(r=>r.status==='Registered').map(r=>r.model)).size) : '';
     p.onmousemove = st ? (ev => showTip(ev, p._id)) : null;
     p.onmouseleave = hideTip;
-    p.onclick = st ? (() => { sel = p._id; render(); }) : null;
+    p.onclick = st ? (ev => { if (moved) return; ev.stopPropagation(); sel = p._id; if (!zoomed) openZoom(ev); render(); }) : null;
   }
   // pins: number of registered models (ALL) or 1 per country (single model)
   gPins.innerHTML = '';
@@ -181,11 +214,12 @@ function render() {
   pins.sort((a,b) => a.y-b.y);
   for (const p of pins) {
     const s = p.num===sel ? 1.2 : 1;
-    const g = el('g', {class:'pin', transform:`translate(${p.x},${p.y})`, tabindex:0}, gPins);
+    const g = el('g', {class:'pin', transform:`translate(${p.x},${p.y}) scale(${1/zk})`, tabindex:0}, gPins);
+    g.dataset.x = p.x; g.dataset.y = p.y;
     el('path', {d: pinPath(s), fill: col, stroke:'#fff', 'stroke-width':1.5}, g);
     const t = el('text', {y: -20.5*s}, g); t.textContent = p.n;
     g.onmousemove = ev => showTip(ev, p.num); g.onmouseleave = hideTip;
-    g.onclick = () => { sel = p.num; render(); };
+    g.onclick = ev => { if (moved) return; ev.stopPropagation(); sel = p.num; if (!zoomed) openZoom(ev); render(); };
   }
   document.getElementById('keys').innerHTML =
     `<span><i class="sw" style="background:${col}"></i>Registered</span><span><i class="sw" style="background:#F2A541"></i>In progress</span><span><i class="sw" style="background:#A3ADB8"></i>Withdrawn / expired only</span><span>Pin = number of registered models</span>`;
@@ -212,15 +246,92 @@ function renderRank(nums) {
 }
 
 function renderDetail() {
-  const t = document.getElementById('detailTitle'), box = document.getElementById('detail');
-  if (!sel) { t.innerHTML = 'Details'; box.innerHTML = '<p class="empty">Select a country on the map or in the list.</p>'; return; }
+  const t = document.getElementById('detailTitle'), box = document.getElementById('detail'), zd = document.getElementById('zdetail');
+  document.getElementById('zsub').textContent = cur === 'ALL' ? 'all models' : cur;
+  if (!sel) { t.innerHTML = 'Details'; box.innerHTML = '<p class="empty">Select a country on the map or in the list.</p>'; zd.hidden = true; return; }
   const rs = rowsFor(sel);
   t.innerHTML = `${esc(byNum[sel].name)} <small>${rs.filter(r=>r.status==='Registered').length} registered</small>`;
-  if (!rs.length) { box.innerHTML = '<p class="empty">No registrations for this model.</p>'; return; }
+  if (!rs.length) { box.innerHTML = '<p class="empty">No registrations for this model.</p>'; zd.hidden = true; return; }
   box.innerHTML = `<div class="tbl"><table><thead><tr><th>Model</th><th>Authority</th><th>Reg. No.</th><th>Registered</th><th>Expiry</th><th>Status</th></tr></thead><tbody>${
     rs.map(r => `<tr><td><span class="mdl" style="background:${colorOf(r.model)}">${esc(r.model)}</span></td><td>${esc(r.authority)||'—'}</td><td>${esc(r.reg_no)||'—'}</td><td>${esc(r.reg_date)||'—'}</td><td>${esc(r.expiry)||'—'}</td><td><span class="tag st-${String(r.status).replace(/\W/g,'')}">${esc(r.status)}</span></td></tr>`).join('')
   }</tbody></table></div>`;
+  zd.innerHTML = `<div class="panel" style="border:0;padding:0"><h2>${t.innerHTML}</h2>${box.innerHTML}</div>`;
+  zd.hidden = false;
 }
+
+// ── zoom window ──────────────────────────────────────────────
+let zoomed = false, zk = 1, vb = {x: 0, y: 0, w: W, h: H}, moved = false;
+const REGIONS = {
+  world: null,
+  asia: [[60, -12], [150, 55]], europe: [[-12, 34], [45, 64]], mideast: [[25, 10], [65, 43]],
+  americas: [[-128, -45], [-32, 55]], oceania: [[105, -48], [180, 5]],
+};
+function setVB(x, y, w) {
+  w = Math.max(W / 14, Math.min(W, w)); const h = w * H / W;
+  x = Math.max(0, Math.min(W - w, x)); y = Math.max(0, Math.min(H - h, y));
+  vb = {x, y, w, h}; zk = W / w;
+  svg.setAttribute('viewBox', `${x} ${y} ${w} ${h}`);
+  for (const g of gPins.children) g.setAttribute('transform', `translate(${g.dataset.x},${g.dataset.y}) scale(${1/zk})`);
+  hq.setAttribute('transform', `translate(${kx},${ky}) scale(${1/zk})`);
+}
+function svgPoint(ev) {
+  const r = svg.getBoundingClientRect(), s = Math.min(r.width / vb.w, r.height / vb.h);
+  const ox = r.left + (r.width - vb.w * s) / 2, oy = r.top + (r.height - vb.h * s) / 2;
+  return [vb.x + (ev.clientX - ox) / s, vb.y + (ev.clientY - oy) / s];
+}
+function zoomAt(px, py, factor) {
+  const w = Math.max(W / 14, Math.min(W, vb.w / factor)), f = w / vb.w;
+  setVB(px - (px - vb.x) * f, py - (py - vb.y) * f, w);
+}
+function goRegion(name) {
+  document.querySelectorAll('[data-region]').forEach(b => b.classList.toggle('on', b.dataset.region === name));
+  const box = REGIONS[name];
+  if (!box) return setVB(0, 0, W);
+  const pts = [];
+  for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
+    const p = proj([box[0][0] + (box[1][0] - box[0][0]) * i / 8, box[0][1] + (box[1][1] - box[0][1]) * j / 8]); if (p) pts.push(p);
+  }
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const w = Math.max(x1 - x0, (y1 - y0) * W / H) * 1.08;
+  setVB((x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - w * H / W / 2, w);
+}
+function openZoom(ev) {
+  if (zoomed) return;
+  const pt = ev ? svgPoint(ev) : [W / 2, H / 2];
+  zoomed = true; hideTip(); card.classList.add('zoomed'); card.title = '';
+  try { parent.postMessage({potecMapZoom: true}, '*'); } catch (e) {}
+  setVB(0, 0, W); zoomAt(pt[0], pt[1], 2.5);
+  document.querySelectorAll('[data-region]').forEach(b => b.classList.remove('on'));
+}
+function closeZoom() {
+  if (!zoomed) return;
+  zoomed = false; hideTip(); card.classList.remove('zoomed', 'drag'); card.title = 'Click to open a larger map';
+  try { parent.postMessage({potecMapZoom: false}, '*'); } catch (e) {}
+  setVB(0, 0, W);
+}
+card.addEventListener('click', ev => { if (!zoomed && !moved && !ev.target.closest('.keys')) openZoom(ev); });
+document.getElementById('zclose').onclick = ev => { ev.stopPropagation(); closeZoom(); };
+document.getElementById('zin').onclick = ev => { ev.stopPropagation(); zoomAt(vb.x + vb.w / 2, vb.y + vb.h / 2, 1.6); };
+document.getElementById('zout').onclick = ev => { ev.stopPropagation(); zoomAt(vb.x + vb.w / 2, vb.y + vb.h / 2, 1 / 1.6); };
+document.querySelectorAll('[data-region]').forEach(b => b.onclick = ev => { ev.stopPropagation(); goRegion(b.dataset.region); });
+document.getElementById('zdetail').addEventListener('click', ev => ev.stopPropagation());
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeZoom(); });
+svg.addEventListener('wheel', ev => {
+  if (!zoomed) return;
+  ev.preventDefault(); const [px, py] = svgPoint(ev); zoomAt(px, py, ev.deltaY < 0 ? 1.25 : 1 / 1.25);
+}, {passive: false});
+let dragFrom = null;
+svg.addEventListener('pointerdown', ev => { moved = false; if (zoomed) dragFrom = {cx: ev.clientX, cy: ev.clientY, x: vb.x, y: vb.y}; });
+window.addEventListener('pointermove', ev => {
+  if (!dragFrom) return;
+  const dx = ev.clientX - dragFrom.cx, dy = ev.clientY - dragFrom.cy;
+  if (!moved && Math.hypot(dx, dy) < 5) return;
+  moved = true; card.classList.add('drag'); hideTip();
+  const r = svg.getBoundingClientRect(), s = Math.min(r.width / vb.w, r.height / vb.h);
+  setVB(dragFrom.x - dx / s, dragFrom.y - dy / s, vb.w);
+});
+window.addEventListener('pointerup', () => { dragFrom = null; card.classList.remove('drag'); setTimeout(() => { moved = false; }, 0); });
 render();
 const postH = () => parent.postMessage({potecMapHeight: Math.ceil(document.querySelector('.wrap').getBoundingClientRect().height) + 2}, '*');
 new ResizeObserver(postH).observe(document.body); postH();

@@ -179,9 +179,9 @@ def inject_css():
   .badge {{ display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }}
   .card-title {{ font-size: 17px; font-weight: 700; color: {NAVY}; margin-bottom: 6px; }}
   .muted {{ color: #667085; font-size: 12.5px; }}
-  .stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"], .stFormSubmitButton > button[kind="primaryFormSubmit"] {{
+  .stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"], .stFormSubmitButton > button[kind="primaryFormSubmit"], [data-testid="stBaseLinkButton-primary"], a[kind="primary"] {{
     background: {BLUE}; border: none; }}
-  .stButton > button[kind="primary"]:hover, .stFormSubmitButton > button[kind="primary"]:hover, .stFormSubmitButton > button[kind="primaryFormSubmit"]:hover {{
+  .stButton > button[kind="primary"]:hover, .stFormSubmitButton > button[kind="primary"]:hover, .stFormSubmitButton > button[kind="primaryFormSubmit"]:hover, [data-testid="stBaseLinkButton-primary"]:hover, a[kind="primary"]:hover {{
     background: {NAVY}; }}
   div[data-testid="stVerticalBlockBorderWrapper"] {{ border-radius: 14px; }}
   /* clickable KPI cards: an invisible button covers the whole card */

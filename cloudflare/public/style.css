@@ -167,3 +167,6 @@ a.lrow:hover { background: var(--ice); box-shadow: inset 4px 0 0 var(--mid); }
 
 /* request detail page: everything at 90% (other pages unchanged) */
 .main.detail { zoom: .9; }
+
+/* world map zoom window: the map frame fills the screen */
+iframe.map.zoomed { position: fixed !important; inset: 0; width: 100vw !important; height: 100vh !important; z-index: 3000; background: #fff; }
