@@ -1134,6 +1134,8 @@ def page_list():
 # Request Detail
 # ═══════════════════════════════════════════════════════════════════════════
 def page_detail():
+    # request detail page only: everything at 90% (other pages unchanged)
+    st.markdown("<style>[data-testid=\"stMainBlockContainer\"] { zoom: .9; }</style>", unsafe_allow_html=True)
     rows = list_requests()
     if not rows:
         hero("Request Detail")

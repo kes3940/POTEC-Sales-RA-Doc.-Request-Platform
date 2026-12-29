@@ -164,3 +164,6 @@ a.lrow:hover { background: var(--ice); box-shadow: inset 4px 0 0 var(--mid); }
 /* request detail: coloured section title bands (same colours as the list header row) */
 .card-title.sec { margin: -16px -18px 14px; padding: 11px 18px; background: #E3E7F5; border-bottom: 2px solid #C3CAE6;
   border-radius: 14px 14px 0 0; font-size: 16px; color: var(--navy); }
+
+/* request detail page: everything at 90% (other pages unchanged) */
+.main.detail { zoom: .9; }

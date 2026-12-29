@@ -139,7 +139,7 @@ async function render() {
   if (page !== 'settings' || parts[1] !== 'registrations') S.regsDraft = null;
   const navOn = page === 'req' ? 'list' : page;
   const body = page === 'list' ? pageList(q) : page === 'req' ? pageDetail(parts[1]) : page === 'settings' ? pageSettings(parts[1] || 'users') : pageDashboard();
-  $app.innerHTML = `<div class="shell">${sidebar(navOn)}<main class="main">${S.flash ? `<div class="alert ok">${esc(S.flash)}</div>` : ''}${body}</main></div>
+  $app.innerHTML = `<div class="shell">${sidebar(navOn)}<main class="main${page === 'req' ? ' detail' : ''}">${S.flash ? `<div class="alert ok">${esc(S.flash)}</div>` : ''}${body}</main></div>
     ${formUrl() ? `<a class="fab" href="${esc(formUrl())}" target="_blank" rel="noopener" title="New Request – 새 서류 요청 (Google Form)">+</a>` : ''}`;
   S.flash = null;
   bind(page, parts, q);
