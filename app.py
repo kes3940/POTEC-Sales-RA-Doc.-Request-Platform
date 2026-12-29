@@ -162,23 +162,23 @@ def inject_css():
                display: flex; align-items: center; justify-content: center;
                box-shadow: 0 4px 14px rgba(0,0,0,0.18); text-align: center; }}
   .logo-card img {{ display: block; width: 150px; max-width: 100%; height: auto; margin: 0 auto; }}
-  .logo-card .sub {{ color: {BLUE} !important; font-size: 7.5px; font-weight: 700; letter-spacing: .04em; margin-top: 6px; white-space: nowrap; }}
+  .logo-card .sub {{ color: {BLUE} !important; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; margin-top: 6px; white-space: nowrap; }}
   [data-testid="stMainBlockContainer"], .block-container {{ padding-top: 3.4rem !important; padding-bottom: 3rem !important; }}
   header[data-testid="stHeader"] {{ background: transparent; }}
   .hero {{ background: {BLUE};
            border-radius: 16px; padding: 16px 26px; margin-bottom: 12px; color: #FFFFFF; }}
-  .hero h1 {{ color: #FFFFFF; font-size: 20px; margin: 0; padding: 0; }}
-  .hero p {{ color: rgba(255,255,255,0.88); margin: 4px 0 0; font-size: 11px; }}
+  .hero h1 {{ color: #FFFFFF; font-size: 25px; margin: 0; padding: 0; }}
+  .hero p {{ color: rgba(255,255,255,0.88); margin: 4px 0 0; font-size: 14px; }}
   .kpi {{ background: linear-gradient(160deg, #FFFFFF 0%, {ICE} 100%); border: 1px solid #D9DEF0;
           border-left: 6px solid {BLUE}; border-radius: 14px; padding: 14px 18px; }}
-  .kpi .num {{ font-size: 25.5px; font-weight: 800; color: {NAVY}; line-height: 1.1; }}
-  .kpi .lbl {{ color: #5B6B82; font-size: 10.5px; margin-top: 2px; }}
+  .kpi .num {{ font-size: 32px; font-weight: 800; color: {NAVY}; line-height: 1.1; }}
+  .kpi .lbl {{ color: #5B6B82; font-size: 13px; margin-top: 2px; }}
   .kpi.alert {{ border-left-color: #E4572E; }} .kpi.alert .num {{ color: #C0352B; }}
   .kpi.ok {{ border-left-color: #2BAE66; }}
   .kpi.soon {{ border-left-color: {SKY}; }}
-  .badge {{ display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 9.5px; font-weight: 700; white-space: nowrap; }}
-  .card-title {{ font-size: 13.5px; font-weight: 700; color: {NAVY}; margin-bottom: 6px; }}
-  .muted {{ color: #667085; font-size: 10px; }}
+  .badge {{ display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }}
+  .card-title {{ font-size: 17px; font-weight: 700; color: {NAVY}; margin-bottom: 6px; }}
+  .muted {{ color: #667085; font-size: 12.5px; }}
   .stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"], .stFormSubmitButton > button[kind="primaryFormSubmit"] {{
     background: {BLUE}; border: none; }}
   .stButton > button[kind="primary"]:hover, .stFormSubmitButton > button[kind="primary"]:hover, .stFormSubmitButton > button[kind="primaryFormSubmit"]:hover {{
@@ -191,13 +191,13 @@ def inject_css():
   [class*="st-key-kpibox_"] .stButton button {{ width: 100%; height: 100%; opacity: 0; cursor: pointer; }}
   [class*="st-key-kpibox_"] .kpi {{ transition: transform .12s, box-shadow .12s; }}
   [class*="st-key-kpibox_"]:hover .kpi {{ transform: translateY(-2px); box-shadow: 0 6px 16px rgba(24,38,120,.18); }}
-  .kpi .go {{ float: right; color: {MID}; font-size: 9.5px; font-weight: 700; margin-top: 14px; }}
+  .kpi .go {{ float: right; color: {MID}; font-size: 12px; font-weight: 700; margin-top: 14px; }}
   /* floating "+" button (new request) */
   .st-key-fab_new {{ position: fixed; right: 34px; bottom: 34px; z-index: 1000; width: auto !important; }}
   .st-key-fab_new button, .st-key-fab_new a {{ width: 58px; height: 58px; border-radius: 50%; border: none; color: #FFFFFF;
       background: {BLUE}; box-shadow: 0 6px 18px rgba(24,38,120,.35);
       display: flex; align-items: center; justify-content: center; padding: 0; }}
-  .st-key-fab_new button p, .st-key-fab_new a p {{ font-size: 24px !important; font-weight: 400; line-height: 1; color: #FFFFFF !important; }}
+  .st-key-fab_new button p, .st-key-fab_new a p {{ font-size: 30px !important; font-weight: 400; line-height: 1; color: #FFFFFF !important; }}
   .st-key-fab_new button:hover, .st-key-fab_new a:hover {{ background: {MID}; color: #FFFFFF; }}
   /* loading indicator: spinner in the middle of the screen while the app is working */
   @keyframes potec-spin {{ to {{ transform: rotate(360deg); }} }}
@@ -207,7 +207,7 @@ def inject_css():
       border: 5px dotted {MID}; border-top-color: {NAVY}; box-sizing: border-box; z-index: 100001; }}
   .stApp::before {{ content: "Loading…"; top: 50%; width: 150px; height: 128px; margin: -64px 0 0 -75px; box-sizing: border-box;
       padding-top: 92px; text-align: center; background: rgba(255,255,255,.97); border-radius: 18px;
-      box-shadow: 0 10px 30px rgba(24,38,120,.22); color: {NAVY}; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; }}
+      box-shadow: 0 10px 30px rgba(24,38,120,.22); color: {NAVY}; font-size: 13px; font-weight: 700; letter-spacing: .04em; }}
   .stApp:has([data-testid^="stStatusWidgetRunning"])::after, .stApp:has([data-stale="true"])::after {{
       display: block; animation: potec-spin 1s linear infinite, potec-show .3s ease-out .25s both; }}
   .stApp:has([data-testid^="stStatusWidgetRunning"])::before, .stApp:has([data-stale="true"])::before {{
@@ -226,7 +226,7 @@ def inject_css():
   .st-key-logo_home .stButton {{ position: absolute; inset: 0; }}
   .st-key-logo_home .stButton button {{ width: 100%; height: 100%; opacity: 0; cursor: pointer; }}
   .st-key-logo_home:hover .logo-card {{ box-shadow: 0 6px 20px rgba(0,0,0,0.30); }}
-  .platform-name {{ color: #FFFFFF; font-size: 9px; font-weight: 700; letter-spacing: .08em; text-align: center;
+  .platform-name {{ color: #FFFFFF; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-align: center;
                     white-space: nowrap; margin: -4px 0 18px; opacity: .95; }}
   /* sidebar menu: plain text items separated by thin translucent lines */
   .st-key-navmenu, .st-key-navmenu [data-testid="stVerticalBlock"] {{ gap: 0 !important; }}
@@ -235,13 +235,13 @@ def inject_css():
   [data-testid="stSidebar"] .st-key-navmenu button {{ background: transparent; border: none; border-bottom: 1px solid rgba(255,255,255,0.28);
       border-radius: 0; justify-content: flex-start; padding: 10px 14px; min-height: 0; }}
   [data-testid="stSidebar"] .st-key-navmenu button:hover {{ background: rgba(255,255,255,0.12); }}
-  [data-testid="stSidebar"] .st-key-navmenu button p {{ font-size: 12px !important; white-space: nowrap; }}
+  [data-testid="stSidebar"] .st-key-navmenu button p {{ font-size: 15px !important; white-space: nowrap; }}
   [data-testid="stSidebar"] .st-key-navmenu [class*="st-key-navon_"] button {{ background: rgba(255,255,255,0.18); box-shadow: inset 4px 0 0 #FFFFFF; }}
   [data-testid="stSidebar"] .st-key-navmenu [class*="st-key-navon_"] button p {{ font-weight: 700; }}
   /* request list: header + whole-row click */
   .st-key-ltable, .st-key-ltable [data-testid="stVerticalBlock"] {{ gap: 0 !important; }}
   .lgrid {{ display: grid; grid-template-columns: 1.25fr 1.3fr 1.25fr 1.1fr 1.9fr .95fr 1.15fr .95fr 1.3fr 1.3fr; gap: 10px;
-            align-items: center; padding: 10px 12px; font-size: 10.5px; border-bottom: 1px solid #E3EAF5; }}
+            align-items: center; padding: 10px 12px; font-size: 13px; border-bottom: 1px solid #E3EAF5; }}
   .lgrid > div {{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
   .lhead {{ background: #E3E7F5; color: {NAVY}; font-weight: 700; border-radius: 10px 10px 0 0; border-bottom: 2px solid #C3CAE6; }}
   .lrow {{ background: #FFFFFF; color: #1d2433; transition: background .1s; }}
@@ -251,10 +251,10 @@ def inject_css():
   [class*="st-key-lrow_"] .stButton {{ position: absolute; inset: 0; }}
   [class*="st-key-lrow_"] .stButton button {{ width: 100%; height: 100%; opacity: 0; cursor: pointer; }}
   [class*="st-key-lrow_"]:hover .lrow {{ background: {ICE}; box-shadow: inset 4px 0 0 {MID}; }}
-  .st-key-list_adv_btn button p {{ font-size: 9px !important; white-space: nowrap; }}
+  .st-key-list_adv_btn button p {{ font-size: 11.5px !important; white-space: nowrap; }}
   /* request detail: coloured section title bands (same colours as the list header row) */
   .card-title.sec {{ margin: -1rem -1rem 0.4rem; padding: 11px 1rem; background: #E3E7F5; border-bottom: 2px solid #C3CAE6;
-                     border-radius: 13px 13px 0 0; font-size: 13px; }}
+                     border-radius: 13px 13px 0 0; font-size: 16px; }}
   [data-testid="stMarkdownContainer"]:has(> div > .card-title.sec), [data-testid="stMarkdown"]:has(.card-title.sec) {{ overflow: visible; }}
   /* priority pills coloured like the list badges (High red, Medium orange, Low green) */
   [class*="st-key-nf_prio_"] button {{ border-width: 2px; font-weight: 700; }}

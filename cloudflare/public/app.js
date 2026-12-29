@@ -285,7 +285,7 @@ function pageList(q) {
       <div><label class="f">Priority</label><select class="input" id="fPrio">${opt('', q.get('prio') || '', 'All')}${PRIORITIES.map(p => opt(p, q.get('prio') || '')).join('')}</select></div>
       <div><label class="f">Search</label><input class="input" id="fQ" value="${esc(q.get('q') || '')}" placeholder="Request no., model, dealer, document, owner"></div>
     </div>
-    <label class="row" style="margin:6px 0 12px;font-size:11px"><input type="checkbox" id="fMine" ${q.get('mine') === '1' ? 'checked' : ''}> ${isRA() ? 'Only my assignments' : 'Only my requests'}</label>`;
+    <label class="row" style="margin:6px 0 12px;font-size:13.5px"><input type="checkbox" id="fMine" ${q.get('mine') === '1' ? 'checked' : ''}> ${isRA() ? 'Only my assignments' : 'Only my requests'}</label>`;
   }
   const title = card ? (CARD_TITLES[view] || view) : 'All Document Requests';
   return hero('Request List', 'Click anywhere on a row to open the request details.') +
