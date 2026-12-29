@@ -895,7 +895,7 @@ def page_dashboard():
     sp, b1, b2 = st.columns([6, 1.6, 1.4])
     sp.markdown("<div class='muted' style='padding-top:8px'>숫자 카드를 누르면 해당 요청만 목록에서 볼 수 있습니다.</div>", unsafe_allow_html=True)
     if b1.button("📋 All Requests", width="stretch"):
-        goto("Request List", "All"); st.rerun()
+        goto("Request List", "All"); st.session_state.pop("list_card", None); st.rerun()
     with b2:
         new_request_button("＋ New Request", "dash_new", type="primary", width="stretch")
 
@@ -908,7 +908,9 @@ def page_dashboard():
             st.markdown(f"<div class='kpi {cls}'><span class='go'>View →</span><div class='num'>{n}</div><div class='lbl'>{label}</div></div>",
                         unsafe_allow_html=True)
             if st.button(label, key=f"kpi_btn_{key}"):
-                goto("Request List", view); st.rerun()
+                goto("Request List", view)
+                st.session_state["list_card"] = view
+                st.rerun()
     st.write("")
     with st.container(border=True):
         registration_map()
@@ -1042,30 +1044,66 @@ def request_table(rows: list):
     st.write("")
 
 
+CARD_TITLES = {"New": "New Requests", "Open": "Open Requests", "Overdue": "Overdue Requests", "Closed this month": "Closed This Month"}
+
+
+def _view_match(r: dict, view: str, t: date) -> bool:
+    if view == "Open" and r["status"] not in OPEN_STATUSES: return False
+    if view == "New" and r["status"] != "submitted": return False
+    if view == "Closed this month" and not (r["status"] == "closed" and (closed_date(r) or date.min) >= t.replace(day=1)): return False
+    if view == "Overdue" and not is_overdue(r): return False
+    if view == "Due within 7 days" and not (r["status"] in OPEN_STATUSES and r["planned_date"] and t <= r["planned_date"] <= t + timedelta(days=7)): return False
+    if view == "Closed" and r["status"] != "closed": return False
+    if view.startswith("Status: ") and STATUS[r["status"]] != view[8:]: return False
+    return True
+
+
 def page_list():
     hero("Request List", "Click anywhere on a row to open the request details.")
     rows = list_requests()
     t = today_kst()
-    h1, h2 = st.columns([6, 1.6])
-    h1.markdown("<div class='card-title' style='padding-top:6px'>All Document Requests</div>", unsafe_allow_html=True)
+    card = st.session_state.get("list_card")
+    h1, h_all, h2 = st.columns([3.2, 2.8, 1.6])
+    h1.markdown(f"<div class='card-title' style='padding-top:6px'>{CARD_TITLES.get(card, 'All Document Requests')}</div>", unsafe_allow_html=True)
+    if card and h_all.button("View all requests →", key="list_all", type="tertiary"):
+        st.session_state.pop("list_card", None); goto("Request List", "All"); st.rerun()
     with h2:
         new_request_button("＋ New Request", "list_new", type="primary", width="stretch")
-    c1, c2, c3, c4 = st.columns([1.3, 1.3, 1, 2])
-    view = c1.selectbox("View", LIST_VIEWS, key="list_view")
-    used = sorted({r["country_code"] for r in rows}, key=lambda c: country_label(c))
-    country = c2.selectbox("Country", [""] + used, format_func=lambda c: "All countries" if c == "" else country_label(c))
-    prio = c3.selectbox("Priority", [""] + PRIORITIES, format_func=lambda p: p or "All")
-    q = c4.text_input("Search", placeholder="Request no., model, dealer, document, owner").strip().lower()
-    mine = st.checkbox("Only my assignments" if is_ra() else "Only my requests")
+    model = requester = ""
+    mine = False
+    if card:
+        # opened from a dashboard card: search first, the rest under "Advanced Search"
+        view = card
+        base = [r for r in rows if _view_match(r, view, t)]
+        sc, _ = st.columns([1, 1])
+        q = sc.text_input("Search", placeholder="Search: request no., model, dealer, document, owner",
+                          label_visibility="collapsed").strip().lower()
+        adv = st.session_state.get("list_adv", False)
+        if st.button(("▾ " if adv else "▸ ") + "Advanced Search", key="list_adv_btn", type="tertiary"):
+            st.session_state["list_adv"] = not adv
+            st.rerun()
+        country = prio = ""
+        if adv:
+            with st.container(border=True):
+                a1, a2, a3, a4 = st.columns(4)
+                cs = sorted({r["country_code"] for r in base}, key=lambda c: country_label(c))
+                country = a1.selectbox("Country", [""] + cs, format_func=lambda c: "All countries" if c == "" else country_label(c), key="adv_country")
+                model = a2.selectbox("Model", [""] + sorted({m for r in base for m in r["models"]}), format_func=lambda m: m or "All models", key="adv_model")
+                prio = a3.selectbox("Priority", [""] + PRIORITIES, format_func=lambda p: p or "All", key="adv_prio")
+                requester = a4.selectbox("Requester", [""] + sorted({r["requester"] for r in base if r["requester"]}), format_func=lambda x: x or "All requesters", key="adv_req")
+    else:
+        c1, c2, c3, c4 = st.columns([1.3, 1.3, 1, 2])
+        view = c1.selectbox("View", LIST_VIEWS, key="list_view")
+        used = sorted({r["country_code"] for r in rows}, key=lambda c: country_label(c))
+        country = c2.selectbox("Country", [""] + used, format_func=lambda c: "All countries" if c == "" else country_label(c))
+        prio = c3.selectbox("Priority", [""] + PRIORITIES, format_func=lambda p: p or "All")
+        q = c4.text_input("Search", placeholder="Request no., model, dealer, document, owner").strip().lower()
+        mine = st.checkbox("Only my assignments" if is_ra() else "Only my requests")
 
     def keep(r):
-        if view == "Open" and r["status"] not in OPEN_STATUSES: return False
-        if view == "New" and r["status"] != "submitted": return False
-        if view == "Closed this month" and not (r["status"] == "closed" and (closed_date(r) or date.min) >= t.replace(day=1)): return False
-        if view == "Overdue" and not is_overdue(r): return False
-        if view == "Due within 7 days" and not (r["status"] in OPEN_STATUSES and r["planned_date"] and t <= r["planned_date"] <= t + timedelta(days=7)): return False
-        if view == "Closed" and r["status"] != "closed": return False
-        if view.startswith("Status: ") and STATUS[r["status"]] != view[8:]: return False
+        if not _view_match(r, view, t): return False
+        if model and model not in r["models"]: return False
+        if requester and r["requester"] != requester: return False
         if country and r["country_code"] != country: return False
         if prio and priority_of(r) != prio: return False
         if mine and (r.get("assignee") if is_ra() else r["requester"]) != me()["name"]: return False
@@ -1411,6 +1449,7 @@ def main():
                     if p == "Settings" and not is_ra():
                         ra_only_dialog()
                     else:
+                        st.session_state.pop("list_card", None)
                         goto(p); st.rerun()
         st.write("")
         if IS_DEMO_DB:
