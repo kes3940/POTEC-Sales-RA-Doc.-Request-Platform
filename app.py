@@ -251,6 +251,7 @@ def inject_css():
   [class*="st-key-lrow_"] .stButton {{ position: absolute; inset: 0; }}
   [class*="st-key-lrow_"] .stButton button {{ width: 100%; height: 100%; opacity: 0; cursor: pointer; }}
   [class*="st-key-lrow_"]:hover .lrow {{ background: {ICE}; box-shadow: inset 4px 0 0 {MID}; }}
+  .st-key-list_adv_btn button p {{ font-size: 11.5px !important; white-space: nowrap; }}
   /* priority pills coloured like the list badges (High red, Medium orange, Low green) */
   [class*="st-key-nf_prio_"] button {{ border-width: 2px; font-weight: 700; }}
   [class*="st-key-nf_prio_"] button:nth-of-type(1) {{ border-color: #E4572E; color: #C0352B; }}
@@ -1076,11 +1077,11 @@ def page_list():
         # opened from a dashboard card: search first, the rest under "Advanced Search"
         view = card
         base = [r for r in rows if _view_match(r, view, t)]
-        sc, _ = st.columns([1, 1])
+        sc, ac, _ = st.columns([3, 1.1, 1.9], vertical_alignment="center")
         q = sc.text_input("Search", placeholder="Search: request no., model, dealer, document, owner",
                           label_visibility="collapsed").strip().lower()
         adv = st.session_state.get("list_adv", False)
-        if st.button(("▾ " if adv else "▸ ") + "Advanced Search", key="list_adv_btn", type="tertiary"):
+        if ac.button(("▾ " if adv else "▸ ") + "Advanced Search", key="list_adv_btn", type="tertiary"):
             st.session_state["list_adv"] = not adv
             st.rerun()
         country = prio = ""
@@ -1217,7 +1218,7 @@ def page_detail():
         with st.container(border=True):
             st.markdown("<div class='card-title'>Server Folder</div>", unsafe_allow_html=True)
             path = r["folder_path"]
-            st.caption("오른쪽 위 복사 아이콘을 누른 뒤 파일 탐색기 주소창에 붙여넣으세요 (Ctrl+V).")
+            st.caption("오른쪽 위 복사 아이콘을 누른 뒤 Win+R → Ctrl+V → Enter 로 폴더가 바로 열립니다.")
             st.code(path, language=None, wrap_lines=True)
             st.caption(f"Final documents ({s['sub_folders'][-1]})")
             st.code(path + "\\" + s["sub_folders"][-1], language=None, wrap_lines=True)

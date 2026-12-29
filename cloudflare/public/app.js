@@ -270,8 +270,8 @@ function pageList(q) {
     const advOn = q.get('adv') === '1' || ['country', 'model', 'prio', 'requester'].some(k => q.get(k));
     const sel = (id, label, key, all, list, lab) => `<div><label class="f">${label}</label><select class="input" id="${id}">${opt('', q.get(key) || '', all)}${list.map(v => opt(v, q.get(key) || '', lab ? lab(v) : v)).join('')}</select></div>`;
     filtersHtml = `
-    <div class="searchrow"><input class="input" id="fQ" value="${esc(q.get('q') || '')}" placeholder="Search: request no., model, dealer, document, owner"></div>
-    <button class="btn small linkish" id="fAdv">${advOn ? '▾' : '▸'} Advanced Search</button>
+    <div class="searchrow"><input class="input" id="fQ" value="${esc(q.get('q') || '')}" placeholder="Search: request no., model, dealer, document, owner">
+      <button class="btn small linkish" id="fAdv">${advOn ? '▾' : '▸'} Advanced Search</button></div>
     ${advOn ? `<div class="filters adv">
       ${sel('fCountry', 'Country', 'country', 'All countries', cs, countryLabel)}
       ${sel('fModel', 'Model', 'model', 'All models', ms)}
@@ -350,10 +350,10 @@ function pageDetail(no) {
         <p><b>Planned delivery</b>: ${r.planned_date ? (isOverdue(r) ? `<span class="red">${esc(r.planned_date)} (overdue)</span>` : esc(r.planned_date)) : 'TBD'}</p>
         <p><b>Closed on</b>: ${esc(closedDate(r) || '-')}</p></div>
       <div class="card"><div class="card-title">Server Folder</div>
-        <div class="muted" style="margin-bottom:6px">복사 버튼을 누른 뒤 파일 탐색기 주소창에 붙여넣으세요 (Ctrl+V).</div>
-        <div class="code"><span>${esc(r.folder_path || '-')}</span><button class="btn small" data-copy="${esc(r.folder_path || '')}">Copy</button></div>
+        <div class="muted" style="margin-bottom:6px">경로를 누르면 복사됩니다. 그다음 <b>Win+R → Ctrl+V → Enter</b> 로 폴더가 바로 열립니다.</div>
+        <button class="code folderlink" data-copy="${esc(r.folder_path || '')}" title="Click to copy, then Win+R → Ctrl+V → Enter"><span>📁 ${esc(r.folder_path || '-')}</span><span class="cp">Copy</span></button>
         <div class="muted" style="margin:10px 0 6px">Final documents (${esc(subs[subs.length - 1])})</div>
-        <div class="code"><span>${esc(final || '-')}</span><button class="btn small" data-copy="${esc(final)}">Copy</button></div>
+        <button class="code folderlink" data-copy="${esc(final)}" title="Click to copy, then Win+R → Ctrl+V → Enter"><span>📁 ${esc(final || '-')}</span><span class="cp">Copy</span></button>
         <div class="muted" style="margin-top:8px">Sub-folders: ${esc(subs.join(', '))}</div>
         <div class="muted" style="margin-top:4px">이 요청을 공유하려면 브라우저 주소창의 주소를 그대로 복사하면 됩니다.</div></div>
       ${isRA() ? raPanel(r) : mine ? salesPanel(r) : ''}
@@ -468,7 +468,8 @@ function bind(page, parts, q) {
   document.getElementById('logoHome').onclick = () => go('#/dashboard');
   document.getElementById('signOut').onclick = async () => { await api('logout', { body: {} }).catch(() => {}); S.me = null; S.data = null; location.hash = ''; render(); };
   document.querySelectorAll('[data-nav="settings"]').forEach(a => a.onclick = e => { if (!isRA()) { e.preventDefault(); raOnly(); } });
-  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.copy).then(() => toast('Copied')));
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.copy)
+    .then(() => toast(b.classList.contains('folderlink') ? 'Copied. Win+R → Ctrl+V → Enter 로 폴더를 여세요.' : 'Copied')));
 
   if (page === 'dashboard') {
     mountMap();
