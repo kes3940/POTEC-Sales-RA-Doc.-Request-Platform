@@ -1,5 +1,6 @@
 [theme]
-primaryColor = "#143296"
+baseFontSize = 13
+primaryColor = "#182678"
 backgroundColor = "#ffffff"
 secondaryBackgroundColor = "#f5f7fb"
 textColor = "#1d2433"
