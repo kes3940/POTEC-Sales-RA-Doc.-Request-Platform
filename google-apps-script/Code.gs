@@ -29,7 +29,8 @@ var DEFAULT_SETTINGS = {
   ask_legalization: false, // 공증/아포스티유 문항을 폼에 보일지 (RA가 공증 업무를 맡으면 true)
   favorite_countries: ['US', 'JP', 'CN', 'BR', 'MX', 'IN', 'VN', 'TH', 'ID', 'SA', 'AE', 'TR', 'RU', 'AU'],
   ra_emails: [],          // 새 요청 알림을 받을 RA 메일 주소
-  app_url: ''             // Streamlit 앱 주소 (메일 안 "앱에서 보기" 링크)
+  app_url: '',            // 앱 주소 (메일 안 "앱에서 보기" 링크)
+  notify_requester: false // 요청자에게 '접수 완료' 메일 보내기 (보내는 주소가 이 구글 계정이라 일단 끔)
 };
 
 var DEFAULT_USERS = [
@@ -417,10 +418,10 @@ function notify_(row) {
     MailApp.sendEmail(ra.join(','), '[Doc Request] ' + row.req_no + ' · ' + country + ' · ' + row.priority, lines,
                       row.requester_email ? { replyTo: row.requester_email } : {});
   }
-  if (row.requester_email) {
+  if (s.notify_requester === true && row.requester_email) {
     MailApp.sendEmail(row.requester_email, '[Doc Request] 접수 완료 ' + row.req_no,
       '요청이 접수되었습니다. 진행 상황은 RA가 업데이트합니다.\n' +
-      '현지 양식 파일이 있으면 아래 서버 폴더의 01_요청자료 에 넣어 주세요.\n\n' + lines,
+      '현지 양식 파일이 있으면 RA에게 보내 주세요.\n\n' + lines,
       ra.length ? { replyTo: ra.join(',') } : {});
   }
 }
