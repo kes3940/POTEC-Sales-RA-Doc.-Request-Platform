@@ -158,7 +158,7 @@ function countryChoices_(s) {
 
 function buildForm_(form) {
   var s = readSettings_();
-  form.setDescription('영업 → RA 해외 등록 서류 요청서입니다. 제출하면 요청번호가 메일로 오고, 진행 상황은 RA가 업데이트합니다.\n' +
+  form.setDescription('영업 → RA 해외 등록 서류 요청서입니다. 제출하면 요청번호가 매겨지고, 진행 상황은 RA가 앱에서 업데이트합니다.\n' +
                       'Letter / Declaration 을 고른 경우 아래 내용란을 꼭 적어 주세요.');
   form.setCollectEmail(true);
   form.setProgressBar(false);
