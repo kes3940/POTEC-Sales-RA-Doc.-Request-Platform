@@ -314,7 +314,8 @@ function json_(o) {
 // ─────────────────────────────────────────────────────────────────────────
 function now_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss'); }
 
-function safeSeg_(s) { return String(s).replace(/[\/\\:*?"<>|]/g, '').trim().split(/\s+/).join('_'); }
+// 폴더 이름에 못 쓰는 글자와, 복사 명령(cmd)을 깨뜨릴 수 있는 % ! ^ 와 제어문자를 뺀다
+function safeSeg_(s) { return String(s).replace(/[\/\\:*?"<>|%!^\x00-\x1f\x7f]/g, '').trim().split(/\s+/).join('_'); }
 
 // 폴더 규칙: 기본위치\국가명\딜러\요청번호_모델명_요청날짜 (딜러가 비어 있으면 No_Dealer)
 function buildFolderPath_(s, reqNo, cc, models, created, dealer) {

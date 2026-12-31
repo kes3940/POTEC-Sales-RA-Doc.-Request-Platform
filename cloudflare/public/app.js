@@ -322,6 +322,14 @@ function downloadCSV(table, name) {
 }
 
 // ═════════════════════════════ request detail
+// Win+R command that creates the request folder on the company server and opens it.
+// Only offered for a plain Windows path: no quote, %, ! or control characters that could break out of the quoted path.
+function mkdirCmd(p) {
+  p = String(p || '').trim();
+  if (!p || !/^(\\\\|[A-Za-z]:\\)/.test(p) || /["%!\x00-\x1f\x7f]/.test(p)) return '';
+  const cmd = `cmd /c md "${p}" & explorer "${p}"`;
+  return cmd.length <= 259 ? cmd : '';   // the Run box takes at most 259 characters
+}
 function pageDetail(no) {
   const all = requests();
   if (!all.length) return hero('Request Detail') + '<div class="alert info">No requests yet.</div>';
@@ -353,6 +361,8 @@ function pageDetail(no) {
       <div class="card"><div class="card-title sec">Server Folder</div>
         <div class="muted" style="margin-bottom:6px">경로를 누르면 복사됩니다. 그다음 <b>Win+R → Ctrl+V → Enter</b> 로 폴더가 바로 열립니다.</div>
         <button class="code folderlink" data-copy="${esc(r.folder_path || '')}" title="Click to copy, then Win+R → Ctrl+V → Enter"><span>📁 ${esc(r.folder_path || '-')}</span><span class="cp">Copy</span></button>
+        ${mkdirCmd(r.folder_path) ? `<div class="muted" style="margin:10px 0 6px">폴더가 아직 없으면 아래를 눌러 복사한 뒤 똑같이 <b>Win+R → Ctrl+V → Enter</b> 하세요. 서버에 폴더를 만들고 바로 엽니다.</div>
+        <button class="btn small" data-copy="${esc(mkdirCmd(r.folder_path))}" data-kind="mkdir">📂 Create &amp; open folder (copy command)</button>` : ''}
         <div class="muted" style="margin-top:8px">이 요청을 공유하려면 브라우저 주소창의 주소를 그대로 복사하면 됩니다.</div></div>
       ${isRA() ? raPanel(r) : mine ? salesPanel(r) : ''}
     </div></div>`;
@@ -463,7 +473,8 @@ function bind(page, parts, q) {
   document.getElementById('signOut').onclick = async () => { await api('logout', { body: {} }).catch(() => {}); S.me = null; S.data = null; location.hash = ''; render(); };
   document.querySelectorAll('[data-nav="settings"]').forEach(a => a.onclick = e => { if (!isRA()) { e.preventDefault(); raOnly(); } });
   document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.copy)
-    .then(() => toast(b.classList.contains('folderlink') ? 'Copied. Win+R → Ctrl+V → Enter 로 폴더를 여세요.' : 'Copied')));
+    .then(() => toast(b.classList.contains('folderlink') ? 'Copied. Win+R → Ctrl+V → Enter 로 폴더를 여세요.'
+      : b.dataset.kind === 'mkdir' ? 'Copied. Win+R → Ctrl+V → Enter 로 폴더를 만들고 엽니다.' : 'Copied')));
 
   if (page === 'dashboard') {
     mountMap();
