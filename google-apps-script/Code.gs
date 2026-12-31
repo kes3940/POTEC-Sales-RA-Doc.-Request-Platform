@@ -16,7 +16,7 @@ var TZ = 'Asia/Seoul';
 var LETTER_DOC = 'Letter / Declaration';
 
 var DEFAULT_SETTINGS = {
-  folder_root: 'Z:\\Sales & QC\\Sales & RA_해외 등록 요청',
+  folder_root: '\\\\192.168.0.2\\share\\Sales & QC\\Sales & RA_해외 등록 요청',
   sub_folders: ['01_요청자료', '02_작업본', '03_전달본'],
   purposes: ['New Registration', 'Renewal', 'Change Registration', 'Tender', 'Dealer Registration', 'Other'],
   documents: [
