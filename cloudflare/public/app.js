@@ -270,7 +270,7 @@ function pageList(q) {
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE)), pg = Math.min(pages, Math.max(1, +q.get('page') || 1));
   const chunk = rows.slice((pg - 1) * PAGE_SIZE, pg * PAGE_SIZE);
   const opt = (v, cur, label) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(label ?? v)}</option>`;
-  const head = ['Request No.', 'Requested', 'Country', 'Model(s)', 'Documents', 'Priority', 'Requester', 'RA Owner', 'Planned', 'Status'];
+  const head = ['Request No.', 'Requested', 'Country', 'Dealer', 'Model(s)', 'Documents', 'Priority', 'Requester', 'RA Owner', 'Planned', 'Status'];
   const card = q.get('card') === '1';
   let filtersHtml;
   if (card) {
@@ -308,6 +308,7 @@ function pageList(q) {
       <a class="lgrid lrow" href="#/req/${encodeURIComponent(r.req_no)}">
         <div class="rno">${esc(r.req_no)}${isOverdue(r) ? ' ⚠️' : ''}</div><div>${esc(String(r.created_at).slice(0, 10))}</div>
         <div title="${esc(countryLabel(r.country_code))}">${esc(countryLabel(r.country_code))}</div>
+        <div title="${esc(r.dealer || '')}">${esc(r.dealer || '—')}</div>
         <div title="${esc(r.models.join(', '))}">${esc(r.models.join(', '))}</div>
         <div title="${esc(r.documents.join(', '))}">${esc(r.documents.join(', '))}</div>
         <div>${pbadge(priorityOf(r))}</div><div>${esc(r.requester)}</div><div>${esc(r.assignee || '—')}</div>
