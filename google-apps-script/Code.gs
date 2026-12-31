@@ -315,13 +315,15 @@ function now_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:
 
 function safeSeg_(s) { return String(s).replace(/[\/\\:*?"<>|]/g, '').trim().split(/\s+/).join('_'); }
 
-function buildFolderPath_(s, reqNo, cc, models, created) {
+// 폴더 규칙: 기본위치\국가명\딜러\요청번호_모델명_요청날짜 (딜러가 비어 있으면 No_Dealer)
+function buildFolderPath_(s, reqNo, cc, models, created, dealer) {
   var en = COUNTRIES[cc] || cc;
+  var dl = safeSeg_(dealer || '') || 'No_Dealer';
   var ms = (models || []).filter(String);
   var part = !ms.length ? 'GENERAL' : (ms.length >= 3 ? 'MULTI' : ms.map(safeSeg_).join('+'));
   var root = String(s.folder_root || '').replace(/\\+$/, '');
   var yymmdd = created.slice(2, 4) + created.slice(5, 7) + created.slice(8, 10);
-  return root + '\\' + cc + '_' + safeSeg_(en) + '\\' + reqNo + '_' + part + '_' + yymmdd;
+  return root + '\\' + safeSeg_(en) + '\\' + dl + '\\' + reqNo + '_' + part + '_' + yymmdd;
 }
 
 /** 요청번호 발급 + Requests 행 추가 + 이력 + 메일. 동시에 두 건이 들어와도 번호가 겹치지 않도록 잠금 사용 */
@@ -349,7 +351,7 @@ function createRequest_(data, user, fromApp) {
       details: data.details || '', ref_link: data.ref_link || '', status: 'submitted', assignee: '',
       planned_date: '', delivered_date: '', folder_path: '', source: data.source || (fromApp ? 'app' : 'form')
     };
-    row.folder_path = buildFolderPath_(s, reqNo, row.country_code, models, ts);
+    row.folder_path = buildFolderPath_(s, reqNo, row.country_code, models, ts, row.dealer);
     appendRow_('Requests', row);
     addHistory_(reqNo, row.requester, 'created', 'Request submitted' + (row.source === 'form' ? ' (Google Form)' : ''));
   } finally {

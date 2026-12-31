@@ -335,8 +335,6 @@ function pageDetail(no) {
   const all = requests();
   if (!all.length) return hero('Request Detail') + '<div class="alert info">No requests yet.</div>';
   const r = getReq(no) || all[0];
-  const st = settings(), subs = st.sub_folders || ['01_요청자료', '02_작업본', '03_전달본'];
-  const final = r.folder_path ? r.folder_path + '\\' + subs[subs.length - 1] : '';
   const kv = [['Requester', `${r.requester} · ${String(r.created_at).slice(0, 16)}${r.requester_email ? ' · ' + r.requester_email : ''}`],
     ['Dealer / Agent', r.dealer || '-'], ['Model(s)', r.models.join(', ')], ['Purpose', r.purpose || '-'], ['Documents', r.documents.join(', ')],
     r.letter_content ? ['Letter / Declaration', r.letter_content] : null,
@@ -364,10 +362,7 @@ function pageDetail(no) {
       <div class="card"><div class="card-title sec">Server Folder</div>
         <div class="muted" style="margin-bottom:6px">경로를 누르면 복사됩니다. 그다음 <b>Win+R → Ctrl+V → Enter</b> 로 폴더가 바로 열립니다.</div>
         <button class="code folderlink" data-copy="${esc(r.folder_path || '')}" title="Click to copy, then Win+R → Ctrl+V → Enter"><span>📁 ${esc(r.folder_path || '-')}</span><span class="cp">Copy</span></button>
-        <div class="muted" style="margin:10px 0 6px">Final documents (${esc(subs[subs.length - 1])})</div>
-        <button class="code folderlink" data-copy="${esc(final)}" title="Click to copy, then Win+R → Ctrl+V → Enter"><span>📁 ${esc(final || '-')}</span><span class="cp">Copy</span></button>
-        <div class="muted" style="margin-top:8px">Sub-folders: ${esc(subs.join(', '))}</div>
-        <div class="muted" style="margin-top:4px">이 요청을 공유하려면 브라우저 주소창의 주소를 그대로 복사하면 됩니다.</div></div>
+        <div class="muted" style="margin-top:8px">이 요청을 공유하려면 브라우저 주소창의 주소를 그대로 복사하면 됩니다.</div></div>
       ${isRA() ? raPanel(r) : mine ? salesPanel(r) : ''}
     </div></div>`;
 }
@@ -430,19 +425,15 @@ function pageSettings(tab) {
   } else {
     body = `<div class="card"><div class="card-title">Server folder</div>
         <div class="field"><label class="f">Server root path</label><input class="input" id="fRoot" value="${esc(st.folder_root || '')}" placeholder="\\\\fileserver\\RA\\30_해외등록"></div>
-        <div class="field"><label class="f">Sub-folders in each request folder (comma separated, last = final documents)</label><input class="input" id="fSubs" value="${esc((st.sub_folders || []).join(', '))}"></div>
         <div class="muted">새로 등록되는 요청부터 적용됩니다.</div></div>
       <div class="card"><div class="card-title">E-mail notification</div>
         <div class="field"><label class="f">RA e-mails for new-request alerts (comma separated)</label><input class="input" id="fMails" value="${esc((st.ra_emails || []).join(', '))}"></div>
         <div class="field"><label class="f">App URL (link in e-mails)</label><input class="input" id="fUrl" value="${esc(st.app_url || '')}" placeholder="https://....pages.dev"></div></div>
       <button class="btn primary" id="fSave">Save</button>
       <div class="card" style="margin-top:16px"><div class="card-title">Folder naming rule</div><pre class="code" style="display:block;white-space:pre">\\\\&lt;server&gt;\\RA\\30_해외등록\\
-├─ BR_Brazil\\
-│  ├─ 00_국가공통\\                 country requirements, past certificates, local templates
-│  └─ R27-0001_PRK-8000_270115\\
-│     ├─ 01_요청자료\\              templates / e-mails received by Sales
-│     ├─ 02_작업본\\                RA drafts
-│     └─ 03_전달본\\                final PDFs</pre></div>`;
+└─ Brazil\\                         country name
+   └─ ABC_Medical\\                  dealer (No_Dealer if blank)
+      └─ R27-0001_PRK-8000_270115\\   request no._model_request date</pre></div>`;
   }
   return hero('Settings', 'RA only: manage users, selection lists, registrations and the server folder path.') +
     `<nav class="tabs">${tabs.map(([k, l]) => `<a href="#/settings/${k}" class="${k === tab ? 'on' : ''}">${l}</a>`).join('')}</nav>${body}`;
@@ -617,8 +608,7 @@ function bindSettings(tab) {
   if (tab === 'folder') {
     document.getElementById('fSave').onclick = async () => {
       const v = id => document.getElementById(id).value.trim();
-      const items = [['folder_root', v('fRoot')], ['sub_folders', v('fSubs').split(',').map(x => x.trim()).filter(Boolean)],
-        ['ra_emails', v('fMails').split(',').map(x => x.trim()).filter(Boolean)], ['app_url', v('fUrl')]];
+      const items = [['folder_root', v('fRoot')], ['ra_emails', v('fMails').split(',').map(x => x.trim()).filter(Boolean)], ['app_url', v('fUrl')]];
       for (const [key, value] of items) if (!(await act({ action: 'save_setting', key, value }))) return;
       S.flash = 'Saved.'; render();
     };
