@@ -81,7 +81,7 @@ textarea.input { min-height: 90px; resize: vertical; }
 .kpi .num { font-size: 32px; font-weight: 800; color: var(--navy); line-height: 1.1; }
 .kpi .lbl { color: #5B6B82; font-size: 13px; margin-top: 2px; }
 .kpi .go { float: right; color: var(--mid); font-size: 12px; font-weight: 700; margin-top: 14px; }
-.kpi.alert { border-left-color: #E4572E; } .kpi.alert .num { color: #C0352B; }
+.kpi.late { border-left-color: #E4572E; } .kpi.late .num { color: #C0352B; }
 .kpi.ok { border-left-color: #2BAE66; } .kpi.soon { border-left-color: var(--sky); }
 iframe.map { width: 100%; border: 0; display: block; height: 760px; }
 

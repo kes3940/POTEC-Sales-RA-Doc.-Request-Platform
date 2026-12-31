@@ -214,7 +214,7 @@ function pageDashboard() {
     `<div class="row"><span class="muted">숫자 카드를 누르면 해당 요청만 목록에서 볼 수 있습니다.</span><span class="spacer"></span>
       <a class="btn" href="#/list?view=All">📋 All Requests</a>${newReqBtn()}</div>
     <div class="kpis">${kpi(n.New, 'New Requests', 'soon', 'New')}${kpi(n.Open, 'Open Requests', '', 'Open')}
-      ${kpi(n.Overdue, 'Overdue Requests', n.Overdue ? 'alert' : '', 'Overdue')}${kpi(n.Done, 'Closed This Month', 'ok', 'Closed this month')}</div>
+      ${kpi(n.Overdue, 'Overdue Requests', n.Overdue ? 'late' : '', 'Overdue')}${kpi(n.Done, 'Closed This Month', 'ok', 'Closed this month')}</div>
     <div class="card">${regs.filter(r => r.model).length ? '<iframe class="map" id="mapFrame" title="Global Registration"></iframe>' :
       `<div class="card-title">Global Registration</div><div class="alert info">아직 등록 현황 데이터가 없습니다. RA가 Settings → Registrations 에서 모델별 등록 국가를 입력하거나 CSV로 올리면 여기에 세계지도로 표시됩니다.</div>
        ${isRA() ? '<button class="btn" id="loadSample">Load sample data (demo)</button>' : ''}`}</div>`;
