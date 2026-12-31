@@ -240,7 +240,7 @@ async function mountMap() {
 
 // ═════════════════════════════ request list
 function filterRequests(q) {
-  const view = q.get('view') || 'Open', country = q.get('country') || '', prio = q.get('prio') || '';
+  const view = q.get('view') || 'All', country = q.get('country') || '', prio = q.get('prio') || '';
   const term = (q.get('q') || '').toLowerCase(), mine = q.get('mine') === '1';
   const t = todayKST(), m1 = t.slice(0, 8) + '01', in7 = addDays(t, 7);
   return requests().filter(r => {
@@ -264,41 +264,31 @@ function filterRequests(q) {
   });
 }
 function pageList(q) {
-  const view = q.get('view') || 'Open';
+  const view = q.get('view') || 'All';
   const rows = filterRequests(q);
-  const used = [...new Set(requests().map(r => r.country_code))].sort((a, b) => countryLabel(a).localeCompare(countryLabel(b)));
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE)), pg = Math.min(pages, Math.max(1, +q.get('page') || 1));
   const chunk = rows.slice((pg - 1) * PAGE_SIZE, pg * PAGE_SIZE);
   const opt = (v, cur, label) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(label ?? v)}</option>`;
   const head = ['Request No.', 'Requested', 'Country', 'Dealer', 'Model(s)', 'Documents', 'Priority', 'Requester', 'RA Owner', 'Planned', 'Status'];
   const card = q.get('card') === '1';
-  let filtersHtml;
-  if (card) {
-    // opened from a dashboard card: search first, the rest under "Advanced Search"
-    const base = filterRequests(new URLSearchParams({ view }));
-    const uniq = a => [...new Set(a.filter(Boolean))].sort((x, y) => String(x).localeCompare(String(y)));
-    const cs = uniq(base.map(r => r.country_code)).sort((a, b) => countryLabel(a).localeCompare(countryLabel(b)));
-    const ms = uniq(base.flatMap(r => r.models)), rs = uniq(base.map(r => r.requester));
-    const advOn = q.get('adv') === '1' || ['country', 'model', 'prio', 'requester'].some(k => q.get(k));
-    const sel = (id, label, key, all, list, lab) => `<div><label class="f">${label}</label><select class="input" id="${id}">${opt('', q.get(key) || '', all)}${list.map(v => opt(v, q.get(key) || '', lab ? lab(v) : v)).join('')}</select></div>`;
-    filtersHtml = `
+  // search first; the other filters open under "Advanced Search" (card lists and the full list alike)
+  const base = card ? filterRequests(new URLSearchParams({ view })) : requests();
+  const uniq = a => [...new Set(a.filter(Boolean))].sort((x, y) => String(x).localeCompare(String(y)));
+  const cs = uniq(base.map(r => r.country_code)).sort((a, b) => countryLabel(a).localeCompare(countryLabel(b)));
+  const ms = uniq(base.flatMap(r => r.models)), rs = uniq(base.map(r => r.requester));
+  const advOn = q.get('adv') === '1' || ['country', 'model', 'prio', 'requester', ...(card ? [] : ['mine'])].some(k => q.get(k)) || (!card && view !== 'All');
+  const sel = (id, label, key, all, list, lab) => `<div><label class="f">${label}</label><select class="input" id="${id}">${opt('', q.get(key) || '', all)}${list.map(v => opt(v, q.get(key) || '', lab ? lab(v) : v)).join('')}</select></div>`;
+  const filtersHtml = `
     <div class="searchrow"><input class="input" id="fQ" value="${esc(q.get('q') || '')}" placeholder="Search: request no., model, dealer, document, owner">
       <button class="btn small linkish" id="fAdv">${advOn ? '▾' : '▸'} Advanced Search</button></div>
     ${advOn ? `<div class="filters adv">
+      ${card ? '' : `<div><label class="f">View</label><select class="input" id="fView">${LIST_VIEWS.map(v => opt(v, view)).join('')}</select></div>`}
       ${sel('fCountry', 'Country', 'country', 'All countries', cs, countryLabel)}
       ${sel('fModel', 'Model', 'model', 'All models', ms)}
       ${sel('fPrio', 'Priority', 'prio', 'All', PRIORITIES)}
       ${sel('fReq', 'Requester', 'requester', 'All requesters', rs)}
+      ${card ? '' : `<label class="row" style="grid-column:1/-1;font-size:13.5px"><input type="checkbox" id="fMine" ${q.get('mine') === '1' ? 'checked' : ''}> ${isRA() ? 'Only my assignments' : 'Only my requests'}</label>`}
     </div>` : ''}`;
-  } else {
-    filtersHtml = `<div class="filters">
-      <div><label class="f">View</label><select class="input" id="fView">${LIST_VIEWS.map(v => opt(v, view)).join('')}</select></div>
-      <div><label class="f">Country</label><select class="input" id="fCountry">${opt('', q.get('country') || '', 'All countries')}${used.map(c => opt(c, q.get('country') || '', countryLabel(c))).join('')}</select></div>
-      <div><label class="f">Priority</label><select class="input" id="fPrio">${opt('', q.get('prio') || '', 'All')}${PRIORITIES.map(p => opt(p, q.get('prio') || '')).join('')}</select></div>
-      <div><label class="f">Search</label><input class="input" id="fQ" value="${esc(q.get('q') || '')}" placeholder="Request no., model, dealer, document, owner"></div>
-    </div>
-    <label class="row" style="margin:6px 0 12px;font-size:13.5px"><input type="checkbox" id="fMine" ${q.get('mine') === '1' ? 'checked' : ''}> ${isRA() ? 'Only my assignments' : 'Only my requests'}</label>`;
-  }
   const title = card ? (CARD_TITLES[view] || view) : 'All Document Requests';
   return hero('Request List', 'Click anywhere on a row to open the request details.') +
     `<div class="row"><div class="card-title" style="margin:0">${esc(title)}</div>${card ? '<a class="muted alllink" href="#/list?view=All">View all requests →</a>' : ''}<span class="spacer"></span>${newReqBtn()}</div>
@@ -494,7 +484,7 @@ function bind(page, parts, q) {
     on('fMine', 'onchange', e => setQ('mine', e.target.checked ? '1' : ''));
     on('fAdv', 'onclick', () => {
       const n = new URLSearchParams(q);
-      if (document.getElementById('fCountry')) { ['adv', 'country', 'model', 'prio', 'requester'].forEach(k => n.delete(k)); } else n.set('adv', '1');
+      if (document.getElementById('fCountry')) { ['adv', 'country', 'model', 'prio', 'requester', ...(q.get('card') === '1' ? [] : ['view', 'mine'])].forEach(k => n.delete(k)); } else n.set('adv', '1');
       go('#/list?' + n.toString());
     });
     const fq = document.getElementById('fQ');
