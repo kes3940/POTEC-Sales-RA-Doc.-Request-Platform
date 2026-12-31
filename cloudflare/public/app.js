@@ -415,7 +415,7 @@ function pageSettings(tab) {
       <button class="btn primary" id="lSave">Save lists</button>`;
   } else {
     body = `<div class="card"><div class="card-title">Server folder</div>
-        <div class="field"><label class="f">Server root path</label><input class="input" id="fRoot" value="${esc(st.folder_root || '')}" placeholder="\\\\fileserver\\RA\\30_해외등록"></div>
+        <div class="field"><label class="f">Server root path</label><input class="input" id="fRoot" value="${esc(st.folder_root || '')}" placeholder="Z:\\Sales & QC\\Sales & RA_해외 등록 요청"></div>
         <div class="muted">새로 등록되는 요청부터 적용됩니다.</div></div>
       <div class="card"><div class="card-title">E-mail notification</div>
         <div class="field"><label class="f">RA e-mails for new-request alerts (comma separated)</label><input class="input" id="fMails" value="${esc((st.ra_emails || []).join(', '))}"></div>
